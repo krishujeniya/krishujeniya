@@ -16,6 +16,9 @@ export interface Env {
   };
   UPSTREAM_API_URL?: string;
   ENVIRONMENT?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
+  ADMIN_EMAIL?: string;
 }
 
 const ALLOWED_ORIGINS = new Set([
@@ -61,6 +64,38 @@ function checkRateLimit(ip: string): boolean {
   }
   rateLimitStore.set(ip, { count: 1, resetAt: now + 600000 });
   return true;
+}
+
+async function sendInquiryEmails(env: Env, payload: Record<string, unknown>): Promise<void> {
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.RESEND_FROM || "Krish Ujeniya <portfolio@krishujeniya.dev>";
+  const adminTo = env.ADMIN_EMAIL || "240233111029@gtu.edu.in";
+  if (!apiKey) return;
+
+  const name = String(payload["name"] || "");
+  const email = String(payload["email"] || "");
+  const message = String(payload["message"] || "");
+  const details = [
+    `Name: ${name}`,
+    `Email: ${email}`,
+    `Company: ${payload["company"] || "Not provided"}`,
+    `Role: ${payload["role"] || "Not provided"}`,
+    `Submission ID: ${payload["submissionId"] || "n/a"}`,
+    "",
+    message,
+  ].join("\n");
+
+  const send = (to: string, subject: string, text: string) =>
+    fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, text }),
+    });
+
+  await Promise.allSettled([
+    send(adminTo, "Portfolio Form Submission", details),
+    send(email, "Thank you for reaching out — Krish Ujeniya", `Hey ${name},\n\nThank you for reaching out — your inquiry has been received.\n\n${details}\nI'll get back to you within 24 hours.\n\nBest,\nKrish Ujeniya`),
+  ]);
 }
 
 const workerHandler = {
@@ -213,6 +248,12 @@ const workerHandler = {
         } catch {
           // Non-blocking upstream notification
         }
+      }
+
+      try {
+        await sendInquiryEmails(env, { ...sanitizedPayload, submissionId });
+      } catch {
+        // Non-blocking email notification
       }
 
       return new Response(JSON.stringify({ ok: true, submissionId }), { status: 200, headers });

@@ -90,6 +90,21 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config wrangler.worker.jsonc
 
+      - name: Sync Worker secrets
+        if: steps.check-secrets.outputs.has_secrets == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          if [ -n "$RESEND_API_KEY" ]; then
+            printf '{"RESEND_API_KEY":"%s"}' "$RESEND_API_KEY" > /tmp/worker-secrets.json
+            npx wrangler@4 secret bulk /tmp/worker-secrets.json --config wrangler.worker.jsonc
+            rm -f /tmp/worker-secrets.json
+          else
+            echo "::notice::RESEND_API_KEY secret not set; inquiry emails disabled."
+          fi
+
       - name: Verify Cloudflare Pages edge health
         if: steps.check-secrets.outputs.has_secrets == 'true'
         run: |
