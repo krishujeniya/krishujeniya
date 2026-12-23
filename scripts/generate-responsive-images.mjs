@@ -1,9 +1,11 @@
 import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(resolve(repoRoot, 'frontend/package.json'));
+const sharp = require('sharp');
 const imagesRoot = resolve(repoRoot, 'frontend/public/images');
 const outputRoot = resolve(imagesRoot, 'responsive');
 const portfolioSource = await readFile(resolve(repoRoot, 'frontend/src/data/portfolio.ts'), 'utf8');

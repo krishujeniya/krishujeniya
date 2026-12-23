@@ -1,4 +1,10 @@
-import { chromium } from 'playwright-core';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(resolve(repoRoot, 'frontend/package.json'));
+const { chromium } = require('playwright-core');
 
 const targetUrl = process.env.PAGE_URL || 'https://krishujeniya.github.io/krishujeniya/';
 const endpoint = process.env.OBSCURA_CDP_URL || 'http://127.0.0.1:9222';

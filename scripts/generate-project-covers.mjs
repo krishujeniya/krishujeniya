@@ -1,9 +1,11 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(path.resolve(repoRoot, 'frontend/package.json'));
+const sharp = require('sharp');
 const WIDTH = 1200;
 const HEIGHT = 675;
 const LOGO_COLLECTION_DIR = process.env.LOGO_COLLECTION_DIR
