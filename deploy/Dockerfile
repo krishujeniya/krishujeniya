@@ -4,12 +4,13 @@ FROM node:20-alpine AS builder
 
 RUN apk add --no-cache libc6-compat
 
-WORKDIR /app
+WORKDIR /app/frontend
 
-COPY package*.json ./
+COPY frontend/package*.json ./
 RUN npm ci
 
-COPY . .
+COPY scripts/ /app/scripts/
+COPY frontend/ ./
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_ENV=production
@@ -21,8 +22,8 @@ FROM nginx:1.27-alpine AS runner
 
 RUN apk add --no-cache curl
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/out /usr/share/nginx/html
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/frontend/out /usr/share/nginx/html
 
 EXPOSE 80
 
