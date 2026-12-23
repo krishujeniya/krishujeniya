@@ -2,71 +2,26 @@
 
 import { useEffect } from 'react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-gsap.registerPlugin(ScrollTrigger);
-
-/** Helper: animate a set of elements in from below, once they enter the viewport.
- *  Falls back to visible immediately if no elements found (prevents permanent hide). */
-function revealOnScroll(
-  selector: string,
-  opts: {
-    y?: number;
-    x?: number;
-    scale?: number;
-    stagger?: number;
-    duration?: number;
-    start?: string;
-    delay?: number;
-  } = {}
-) {
-  const els = gsap.utils.toArray<HTMLElement>(selector);
-  if (!els.length) return;
-
-  if (typeof navigator !== 'undefined' && navigator.webdriver) {
-    gsap.set(els, { opacity: 1, visibility: 'visible' });
-    return;
-  }
-
-  const {
-    y = 40,
-    x = 0,
-    scale = 1,
-    stagger = 0.1,
-    duration = 0.75,
-    start = 'top 88%',
-    delay = 0,
-  } = opts;
-
-  // Set initial state in CSS — safer than autoAlpha which can leave things hidden
-  gsap.set(els, { opacity: 0, y, x, scale });
-
-  els.forEach((el, i) => {
-    ScrollTrigger.create({
-      trigger: el,
-      start,
-      once: true,
-      invalidateOnRefresh: true,
-      onEnter: () => {
-        gsap.to(el, {
-          opacity: 1,
-          y: 0,
-          x: 0,
-          scale: 1,
-          duration,
-          delay: delay + i * stagger,
-          ease: 'power3.out',
-          clearProps: 'transform', // release after done for perf
-        });
-      },
-    });
-  });
+interface RevealConfig {
+  y?: number;
+  x?: number;
+  scale?: number;
+  duration?: number;
+  delay?: number;
+  floatAfter?: boolean;
 }
+
+const MAX_BATCH_STAGGER = 0.2;
+const BATCH_STAGGER_STEP = 0.05;
 
 export function useGsapAnimations() {
   useEffect(() => {
     let context: gsap.Context | undefined;
-    const refreshOnLoad = () => ScrollTrigger.refresh();
+    let revealObserver: IntersectionObserver | null = null;
+    let footerObserver: IntersectionObserver | null = null;
+    let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
+    let cleanupScroll: (() => void) | null = null;
 
     // Give React one frame to finish painting before querying DOM
     const raf = requestAnimationFrame(() => {
@@ -82,7 +37,7 @@ export function useGsapAnimations() {
             const { noMotion } = (ctx as unknown as { conditions: { noMotion: boolean } }).conditions;
             const skipMotion = noMotion || (typeof navigator !== 'undefined' && navigator.webdriver);
 
-            // ── Reduced motion or automated runner: make everything visible immediately ──
+            // Reduced motion or automated runner: make everything visible immediately
             if (skipMotion) {
               gsap.set('section, section *', { opacity: 1, visibility: 'visible' });
               return;
@@ -94,203 +49,247 @@ export function useGsapAnimations() {
               gsap.set(heroH1, { opacity: 1, y: 0, clearProps: 'transform' });
             }
 
-            // ── 1. About section ──
-            const aboutImg = document.querySelector('#about .aspect-square') as HTMLElement | null;
-            if (aboutImg) {
-              gsap.set(aboutImg, { opacity: 0, scale: 0.9 });
-              ScrollTrigger.create({
-                trigger: aboutImg,
-                start: 'top 85%',
-                once: true,
-                onEnter: () => {
-                  gsap.to(aboutImg, { opacity: 1, scale: 1, duration: 1, ease: 'power3.out' });
-                  // Float after entrance
-                  gsap.to(aboutImg, {
-                    y: -12,
-                    duration: 1.5,
-                    repeat: 1,
-                    yoyo: true,
-                    ease: 'sine.inOut',
-                    delay: 1.0,
-                  });
+            // Shared batched IntersectionObserver replaces 40+ ScrollTrigger instances (O(1) scroll overhead).
+            const pendingReveals = new Map<HTMLElement, RevealConfig>();
+
+            const revealElement = (el: HTMLElement, cfg: RevealConfig, batchDelay: number, fastSettle = false) => {
+              if (!pendingReveals.has(el)) return;
+              pendingReveals.delete(el);
+              revealObserver?.unobserve(el);
+
+              const duration = fastSettle ? 0.2 : (cfg.duration ?? 0.65);
+              const delay = fastSettle ? 0 : ((cfg.delay ?? 0) + batchDelay);
+
+              gsap.to(el, {
+                opacity: 1,
+                y: 0,
+                x: 0,
+                scale: 1,
+                duration,
+                delay,
+                ease: fastSettle ? 'power2.out' : 'power3.out',
+                clearProps: 'transform',
+                onComplete: () => {
+                  if (cfg.floatAfter && !fastSettle) {
+                    gsap.to(el, {
+                      y: -12,
+                      duration: 1.5,
+                      repeat: 1,
+                      yoyo: true,
+                      ease: 'sine.inOut',
+                      clearProps: 'transform',
+                    });
+                  }
                 },
               });
-            }
+            };
 
-            revealOnScroll('#about .grid.md\\:grid-cols-3 > div', { y: 35, stagger: 0.1, start: 'top 85%' });
+            revealObserver = new IntersectionObserver(
+              (entries) => {
+                let batchIndex = 0;
+                for (const entry of entries) {
+                  if (!entry.isIntersecting) continue;
+                  const el = entry.target as HTMLElement;
+                  const cfg = pendingReveals.get(el);
+                  if (!cfg) continue;
+                  const batchDelay = Math.min(batchIndex * BATCH_STAGGER_STEP, MAX_BATCH_STAGGER);
+                  batchIndex++;
+                  revealElement(el, cfg, batchDelay, false);
+                }
+              },
+              { rootMargin: '0px 0px -6% 0px', threshold: 0.01 }
+            );
 
-            // ── 2. Experience rows ──
-            revealOnScroll('#experience .space-y-12 > div', { x: -40, y: 0, stagger: 0.12, start: 'top 82%', duration: 0.85 });
+            const registerReveal = (selector: string, opts: RevealConfig = {}) => {
+              const els = gsap.utils.toArray<HTMLElement>(selector);
+              if (!els.length) return;
 
-            // ── 3. Services cards ──
-            revealOnScroll('#services .grid > div', { y: 55, stagger: 0.12, start: 'top 85%', duration: 0.8 });
-            // Also reveal section heading
-            revealOnScroll('#services h2', { y: 50, stagger: 0, start: 'top 88%' });
+              const { y = 40, x = 0, scale = 1 } = opts;
+              gsap.set(els, { opacity: 0, y, x, scale });
+
+              for (const el of els) {
+                pendingReveals.set(el, opts);
+                revealObserver?.observe(el);
+              }
+            };
+
+            // ── 1. About section ──
+            registerReveal('#about .aspect-square', { y: 0, scale: 0.9, duration: 0.9, floatAfter: true });
+            registerReveal('#about .grid.md\\:grid-cols-3 > div', { y: 32, duration: 0.7 });
+
+            // ── 2. Experience rows & heading ──
+            registerReveal('#experience h2', { y: 50, duration: 0.85 });
+            registerReveal('#experience .space-y-12 > div', { x: -32, y: 0, duration: 0.7 });
+
+            // ── 3. Services cards & heading ──
+            registerReveal('#services h2', { y: 45, duration: 0.75 });
+            registerReveal('#services .grid > div', { y: 44, duration: 0.7 });
 
             // ── 4. Projects carousel cards ──
-            revealOnScroll('#projects [role="button"]', { y: 40, stagger: 0.08, start: 'top 88%', duration: 0.65 });
+            registerReveal('#projects [role="button"]', { y: 32, duration: 0.55 });
 
             // ── 5. Documents / Resources carousel cards ──
-            revealOnScroll('#documents .document-card', { scale: 0.96, y: 15, stagger: 0.05, start: 'top 95%', duration: 0.35 });
-            revealOnScroll('#documents h2', { y: 30, stagger: 0, start: 'top 95%', duration: 0.4 });
+            registerReveal('#documents h2', { y: 28, duration: 0.4 });
+            registerReveal('#documents .document-card', { scale: 0.96, y: 15, duration: 0.35 });
 
             // ── 6. Testimonials ──
-            revealOnScroll('#testimonials .grid > div', { y: 30, stagger: 0.07, start: 'top 95%', duration: 0.4 });
-            revealOnScroll('#testimonials h2', { y: 30, stagger: 0, start: 'top 95%', duration: 0.4 });
+            registerReveal('#testimonials h2', { y: 28, duration: 0.4 });
+            registerReveal('#testimonials .grid > div', { y: 28, duration: 0.4 });
 
-            // ── 7. Contact ──
-            const contactLeft = document.querySelector('#contact .lg\\:col-span-6:first-child') as HTMLElement | null;
-            const contactRight = document.querySelector('#contact .lg\\:col-span-6:last-child') as HTMLElement | null;
-            if (contactLeft) {
-              gsap.set(contactLeft, { opacity: 0, x: -50 });
-              ScrollTrigger.create({
-                trigger: '#contact',
-                start: 'top 80%',
-                once: true,
-                onEnter: () => gsap.to(contactLeft, { opacity: 1, x: 0, duration: 1, ease: 'power3.out' }),
-              });
+            // ── 7. Contact columns ──
+            registerReveal('#contact .lg\\:col-span-6:first-child', { x: -40, y: 0, duration: 0.8 });
+            registerReveal('#contact .lg\\:col-span-6:last-child', { x: 40, y: 0, duration: 0.8, delay: 0.08 });
+
+            // Fast-scroll safety net: settle any element skipped or flung past so nothing stays invisible.
+            const settlePassedElements = () => {
+              if (pendingReveals.size === 0) return;
+              const viewportBottom = window.innerHeight;
+              for (const [el, cfg] of Array.from(pendingReveals.entries())) {
+                const rect = el.getBoundingClientRect();
+                if (rect.top < viewportBottom) {
+                  revealElement(el, cfg, 0, true);
+                }
+              }
+            };
+
+            const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
+            const onScrollFallback = () => {
+              if (scrollEndTimer) clearTimeout(scrollEndTimer);
+              scrollEndTimer = setTimeout(settlePassedElements, 120);
+            };
+
+            if (supportsScrollEnd) {
+              window.addEventListener('scrollend', settlePassedElements, { passive: true });
+            } else {
+              window.addEventListener('scroll', onScrollFallback, { passive: true });
             }
-            if (contactRight) {
-              gsap.set(contactRight, { opacity: 0, x: 50 });
-              ScrollTrigger.create({
-                trigger: '#contact',
-                start: 'top 80%',
-                once: true,
-                onEnter: () => gsap.to(contactRight, { opacity: 1, x: 0, duration: 1, delay: 0.15, ease: 'power3.out' }),
-              });
-            }
+            window.addEventListener('resize', settlePassedElements, { passive: true });
 
-            // ── 8. Section headings (experience) ──
-            revealOnScroll('#experience h2', { y: 60, stagger: 0, start: 'top 88%', duration: 1 });
+            cleanupScroll = () => {
+              if (scrollEndTimer) {
+                clearTimeout(scrollEndTimer);
+                scrollEndTimer = null;
+              }
+              if (supportsScrollEnd) {
+                window.removeEventListener('scrollend', settlePassedElements);
+              } else {
+                window.removeEventListener('scroll', onScrollFallback);
+              }
+              window.removeEventListener('resize', settlePassedElements);
+            };
 
-            // ── 9. Footer Antigravity Liftoff & Floating Flow ──
+            // ── 8. Footer Antigravity Liftoff & Floating Flow (IntersectionObserver) ──
             const footerContainer = document.querySelector('footer') as HTMLElement | null;
             const nameBanner = document.querySelector('.footer-brand-title') as HTMLElement | null;
             const groundedLetters = gsap.utils.toArray<HTMLElement>('.footer-brand-title .footer-letter:not(.floating-letter)');
             const float1 = document.querySelector('.floating-letter-1') as HTMLElement | null;
             const float2 = document.querySelector('.floating-letter-2') as HTMLElement | null;
             const float3 = document.querySelector('.floating-letter-3') as HTMLElement | null;
+            const floatingLetters = [float1, float2, float3].filter(Boolean) as HTMLElement[];
 
-            if ((footerContainer || nameBanner) && (groundedLetters.length || float1 || float2 || float3)) {
-              if (skipMotion) {
-                gsap.set(groundedLetters, { opacity: 1, yPercent: 0, y: 0 });
-                if (float1) gsap.set(float1, { opacity: 1, yPercent: -20, rotate: -2 });
-                if (float2) gsap.set(float2, { opacity: 1, yPercent: -45, rotate: -5 });
-                if (float3) gsap.set(float3, { opacity: 1, yPercent: -75, rotate: -8 });
-              } else {
-                // Rock-solid visibility: never flicker or blink grounded letters
-                gsap.set(groundedLetters, { opacity: 1, yPercent: 0, y: 0 });
-                if (float1) gsap.set(float1, { opacity: 1, yPercent: 0, rotate: 0 });
-                if (float2) gsap.set(float2, { opacity: 1, yPercent: 0, rotate: 0 });
-                if (float3) gsap.set(float3, { opacity: 1, yPercent: 0, rotate: 0 });
+            if ((footerContainer || nameBanner) && (groundedLetters.length || floatingLetters.length)) {
+              gsap.set(groundedLetters, { opacity: 1, yPercent: 0, y: 0 });
+              gsap.set(floatingLetters, { opacity: 1, yPercent: 0, rotate: 0 });
 
-                let activeTimeline: gsap.core.Timeline | null = null;
-                let idleTweens: gsap.core.Tween[] = [];
+              let activeTimeline: gsap.core.Timeline | null = null;
+              let idleTweens: gsap.core.Tween[] = [];
+              let isLifted = false;
 
-                const killAllMotion = () => {
-                  if (activeTimeline) {
-                    activeTimeline.kill();
-                    activeTimeline = null;
-                  }
-                  idleTweens.forEach((t) => t.kill());
-                  idleTweens = [];
-                  if (float1) gsap.killTweensOf(float1);
-                  if (float2) gsap.killTweensOf(float2);
-                  if (float3) gsap.killTweensOf(float3);
-                };
+              const setWillChange = (enabled: boolean) => {
+                for (const letter of floatingLetters) {
+                  letter.style.willChange = enabled ? 'transform' : '';
+                }
+              };
 
-                const startLiftoff = () => {
-                  killAllMotion();
+              const killAllMotion = () => {
+                if (activeTimeline) {
+                  activeTimeline.kill();
+                  activeTimeline = null;
+                }
+                idleTweens.forEach((t) => t.kill());
+                idleTweens = [];
+                if (floatingLetters.length) gsap.killTweensOf(floatingLetters);
+              };
 
-                  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-                  activeTimeline = tl;
+              const startLiftoff = () => {
+                if (isLifted) return;
+                isLifted = true;
+                killAllMotion();
+                setWillChange(true);
 
-                  // Grounded letters stay completely static with no blinking or opacity jumps
+                const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+                activeTimeline = tl;
+
+                if (float1) tl.to(float1, { yPercent: -20, rotate: -2, duration: 1.0 }, 0.05);
+                if (float2) tl.to(float2, { yPercent: -45, rotate: -5, duration: 1.2 }, 0.12);
+                if (float3) tl.to(float3, { yPercent: -75, rotate: -8, duration: 1.4 }, 0.2);
+
+                tl.add(() => {
+                  activeTimeline = null;
                   if (float1) {
-                    tl.to(float1, { yPercent: -20, rotate: -2, duration: 1.0 }, 0.05);
+                    idleTweens.push(
+                      gsap.to(float1, { yPercent: -28, rotate: -1, duration: 2.2, repeat: -1, yoyo: true, ease: 'sine.inOut' })
+                    );
                   }
                   if (float2) {
-                    tl.to(float2, { yPercent: -45, rotate: -5, duration: 1.2 }, 0.12);
+                    idleTweens.push(
+                      gsap.to(float2, { yPercent: -55, rotate: -6.5, duration: 2.7, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.15 })
+                    );
                   }
                   if (float3) {
-                    tl.to(float3, { yPercent: -75, rotate: -8, duration: 1.4 }, 0.2);
+                    idleTweens.push(
+                      gsap.to(float3, { yPercent: -88, rotate: -9.5, duration: 3.2, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.3 })
+                    );
                   }
-
-                  tl.add(() => {
-                    activeTimeline = null;
-                    if (float1) {
-                      idleTweens.push(
-                        gsap.to(float1, {
-                          yPercent: -28,
-                          rotate: -1,
-                          duration: 2.2,
-                          repeat: -1,
-                          yoyo: true,
-                          ease: 'sine.inOut',
-                        })
-                      );
-                    }
-                    if (float2) {
-                      idleTweens.push(
-                        gsap.to(float2, {
-                          yPercent: -55,
-                          rotate: -6.5,
-                          duration: 2.7,
-                          repeat: -1,
-                          yoyo: true,
-                          ease: 'sine.inOut',
-                          delay: 0.15,
-                        })
-                      );
-                    }
-                    if (float3) {
-                      idleTweens.push(
-                        gsap.to(float3, {
-                          yPercent: -88,
-                          rotate: -9.5,
-                          duration: 3.2,
-                          repeat: -1,
-                          yoyo: true,
-                          ease: 'sine.inOut',
-                          delay: 0.3,
-                        })
-                      );
-                    }
-                  });
-                };
-
-                const returnToRealPlace = () => {
-                  killAllMotion();
-                  const tl = gsap.timeline({ defaults: { ease: 'power2.inOut', duration: 0.6 } });
-                  activeTimeline = tl;
-                  if (float1) tl.to(float1, { yPercent: 0, rotate: 0 }, 0);
-                  if (float2) tl.to(float2, { yPercent: 0, rotate: 0 }, 0.04);
-                  if (float3) tl.to(float3, { yPercent: 0, rotate: 0 }, 0.08);
-                };
-
-                // Trigger animation when the viewport bottom edge crosses the vertical center (half) of the name banner
-                const triggerTarget = nameBanner || footerContainer;
-                ScrollTrigger.create({
-                  trigger: triggerTarget,
-                  start: 'center bottom',
-                  end: 'bottom top',
-                  onEnter: startLiftoff,
-                  onEnterBack: startLiftoff,
-                  onLeaveBack: returnToRealPlace,
                 });
+              };
+
+              const returnToRealPlace = () => {
+                if (!isLifted) return;
+                isLifted = false;
+                killAllMotion();
+                const tl = gsap.timeline({
+                  defaults: { ease: 'power2.inOut', duration: 0.6 },
+                  onComplete: () => setWillChange(false),
+                });
+                activeTimeline = tl;
+                if (float1) tl.to(float1, { yPercent: 0, rotate: 0 }, 0);
+                if (float2) tl.to(float2, { yPercent: 0, rotate: 0 }, 0.04);
+                if (float3) tl.to(float3, { yPercent: 0, rotate: 0 }, 0.08);
+              };
+
+              const triggerTarget = nameBanner || footerContainer;
+              if (triggerTarget) {
+                footerObserver = new IntersectionObserver(
+                  (entries) => {
+                    for (const entry of entries) {
+                      if (entry.isIntersecting) {
+                        startLiftoff();
+                      } else if (entry.boundingClientRect.top > 0) {
+                        returnToRealPlace();
+                      } else {
+                        // Pause infinite idle loops when scrolled far past footer (unlikely but clean)
+                        killAllMotion();
+                        setWillChange(false);
+                        isLifted = false;
+                      }
+                    }
+                  },
+                  { threshold: 0.35 }
+                );
+                footerObserver.observe(triggerTarget);
               }
             }
           }
         );
-
-        // Refresh after fonts / images load
-        window.addEventListener('load', refreshOnLoad, { once: true });
       });
     });
 
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('load', refreshOnLoad);
+      revealObserver?.disconnect();
+      footerObserver?.disconnect();
+      cleanupScroll?.();
       context?.revert();
     };
   }, []);

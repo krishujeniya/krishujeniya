@@ -29,6 +29,8 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
 
     let isIntersecting = false;
     let cachedRect: DOMRect | null = null;
+    let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
+    const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
 
     const updateCachedBounds = () => {
       if (isIntersecting) {
@@ -80,9 +82,13 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
     syncMotion();
     motionMedia.addEventListener('change', syncMotion);
 
-    // Localized pointer tracking: only measure bounds when active and intersecting
+    // Localized pointer tracking: refresh cached rect lazily once when invalidated by scroll
     const onPointerMove = (e: PointerEvent) => {
-      if (!isIntersecting || !cachedRect) return;
+      if (!isIntersecting) return;
+      if (!cachedRect) {
+        cachedRect = container.getBoundingClientRect();
+        engine.refreshBounds();
+      }
       const isInside =
         e.clientX >= cachedRect.left &&
         e.clientX <= cachedRect.right &&
@@ -98,7 +104,10 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
 
     const onPointerEnter = (e: PointerEvent) => {
       if (!isIntersecting) return;
-      if (!cachedRect) cachedRect = container.getBoundingClientRect();
+      if (!cachedRect) {
+        cachedRect = container.getBoundingClientRect();
+        engine.refreshBounds();
+      }
       const isInside =
         e.clientX >= cachedRect.left &&
         e.clientX <= cachedRect.right &&
@@ -114,10 +123,24 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
       engine.updatePointer(-9999, -9999, false);
     };
 
-    const onScroll = () => {
+    const onScrollEnd = () => {
+      if (scrollEndTimer) {
+        clearTimeout(scrollEndTimer);
+        scrollEndTimer = null;
+      }
       if (isIntersecting) {
         cachedRect = container.getBoundingClientRect();
         engine.refreshBounds();
+      }
+      engine.setScrolling(false);
+    };
+
+    const onScroll = () => {
+      cachedRect = null;
+      engine.setScrolling(true);
+      if (!supportsScrollEnd) {
+        if (scrollEndTimer) clearTimeout(scrollEndTimer);
+        scrollEndTimer = setTimeout(onScrollEnd, 120);
       }
     };
 
@@ -125,13 +148,20 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
     window.addEventListener('pointerenter', onPointerEnter, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    if (supportsScrollEnd) {
+      window.addEventListener('scrollend', onScrollEnd, { passive: true });
+    }
 
     return () => {
+      if (scrollEndTimer) clearTimeout(scrollEndTimer);
       motionMedia.removeEventListener('change', syncMotion);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerenter', onPointerEnter);
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('scroll', onScroll);
+      if (supportsScrollEnd) {
+        window.removeEventListener('scrollend', onScrollEnd);
+      }
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       engine.destroy();

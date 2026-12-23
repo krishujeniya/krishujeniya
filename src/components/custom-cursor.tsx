@@ -104,11 +104,11 @@ export const CustomCursor = () => {
             const target = e.target as HTMLElement;
             if (target.closest('a, button, input, textarea, [role="button"], .cursor-pointer')) {
                 if (motionMedia.matches) {
-                    gsap.set(ring, { width: 44, height: 44, borderColor: 'rgba(255,255,255,0.8)' });
-                    gsap.set(dot, { width: 7, height: 7, backgroundColor: '#ffffff' });
+                    gsap.set(ring, { scale: 1.375, borderColor: 'rgba(255,255,255,0.95)' });
+                    gsap.set(dot, { scale: 1.4, backgroundColor: '#ffffff' });
                 } else {
-                    gsap.to(ring, { width: 44, height: 44, borderColor: 'rgba(255,255,255,0.8)', duration: 0.2, ease: 'power2.out' });
-                    gsap.to(dot, { width: 7, height: 7, backgroundColor: '#ffffff', duration: 0.15, ease: 'power2.out' });
+                    gsap.to(ring, { scale: 1.375, borderColor: 'rgba(255,255,255,0.95)', duration: 0.2, ease: 'power2.out' });
+                    gsap.to(dot, { scale: 1.4, backgroundColor: '#ffffff', duration: 0.15, ease: 'power2.out' });
                 }
             }
         };
@@ -118,11 +118,11 @@ export const CustomCursor = () => {
             const target = e.target as HTMLElement;
             if (target.closest('a, button, input, textarea, [role="button"], .cursor-pointer')) {
                 if (motionMedia.matches) {
-                    gsap.set(ring, { width: 32, height: 32, borderColor: 'rgba(255,255,255,0.4)' });
-                    gsap.set(dot, { width: 5, height: 5, backgroundColor: 'rgba(255,255,255,0.9)' });
+                    gsap.set(ring, { scale: 1, borderColor: 'rgba(255,255,255,0.7)' });
+                    gsap.set(dot, { scale: 1, backgroundColor: 'rgba(255,255,255,0.9)' });
                 } else {
-                    gsap.to(ring, { width: 32, height: 32, borderColor: 'rgba(255,255,255,0.4)', duration: 0.2, ease: 'power2.out' });
-                    gsap.to(dot, { width: 5, height: 5, backgroundColor: 'rgba(255,255,255,0.9)', duration: 0.15, ease: 'power2.out' });
+                    gsap.to(ring, { scale: 1, borderColor: 'rgba(255,255,255,0.7)', duration: 0.2, ease: 'power2.out' });
+                    gsap.to(dot, { scale: 1, backgroundColor: 'rgba(255,255,255,0.9)', duration: 0.15, ease: 'power2.out' });
                 }
             }
         };
@@ -158,7 +158,7 @@ export const CustomCursor = () => {
                 ref={ringRef}
                 className="custom-cursor-ring"
                 aria-hidden="true"
-                style={{ width: 32, height: 32, borderColor: 'rgba(255,255,255,0.4)', visibility: isHidden ? 'hidden' : 'visible' }}
+                style={{ width: 32, height: 32, borderColor: 'rgba(255,255,255,0.7)', visibility: isHidden ? 'hidden' : 'visible' }}
             />
             {/* Inner dot */}
             <div

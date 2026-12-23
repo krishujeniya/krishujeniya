@@ -454,32 +454,66 @@ export default function Portfolio() {
 
     useEffect(() => {
         const SECTIONS = ['home', 'about', 'experience', 'services', 'projects', 'documents', 'testimonials', 'contact'];
+        const isReducedMotion = () =>
+            typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        const getActiveSection = () => {
-            // Use top-biased detection: whichever section's top is closest to 30% from the top of viewport
-            const viewportThreshold = window.scrollY + window.innerHeight * 0.3;
+        // Track active section off the synchronous scroll path using IntersectionObserver.
+        const visibleSections = new Map<string, number>();
+        let sectionObserver: IntersectionObserver | null = null;
 
-            let activeId = 'home';
-
-            // Walk sections in order; the last one whose top is <= threshold wins
-            for (const id of SECTIONS) {
-                const el = document.getElementById(id);
-                if (!el) continue;
-                if (el.offsetTop <= viewportThreshold + 80) {
-                    activeId = id;
+        const updateActiveFromVisible = () => {
+            if (window.scrollY < 100) {
+                setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
+                return;
+            }
+            for (let i = SECTIONS.length - 1; i >= 0; i--) {
+                const id = SECTIONS[i];
+                if (visibleSections.has(id)) {
+                    setActiveSection((prev) => (prev === id ? prev : id));
+                    return;
                 }
             }
-
-            setActiveSection(activeId);
         };
+
+        sectionObserver = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    const id = entry.target.id;
+                    if (entry.isIntersecting) {
+                        visibleSections.set(id, entry.intersectionRatio);
+                    } else {
+                        visibleSections.delete(id);
+                    }
+                }
+                updateActiveFromVisible();
+            },
+            { rootMargin: '-25% 0px -65% 0px', threshold: 0 }
+        );
+
+        for (const id of SECTIONS) {
+            const el = document.getElementById(id);
+            if (el) sectionObserver.observe(el);
+        }
+
+        // Gate setScrolled with a ref + rAF so React only re-renders when crossing scrollY = 50.
+        let scrolledState = window.scrollY > 50;
+        let scrollRaf: number | null = null;
+        setScrolled(scrolledState);
 
         const handleScroll = () => {
-            setScrolled(window.scrollY > 50);
-            getActiveSection();
+            if (scrollRaf !== null) return;
+            scrollRaf = requestAnimationFrame(() => {
+                scrollRaf = null;
+                const nextScrolled = window.scrollY > 50;
+                if (nextScrolled !== scrolledState) {
+                    scrolledState = nextScrolled;
+                    setScrolled(nextScrolled);
+                }
+                if (window.scrollY < 100) {
+                    setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
+                }
+            });
         };
-
-        // Run once on mount so the initial state is correct
-        getActiveSection();
 
         // Enforce base URL reset on reload across all deployment platforms
         if (typeof window !== 'undefined') {
@@ -516,10 +550,11 @@ export default function Portfolio() {
         const handlePopState = () => {
             const hash = window.location.hash;
             const basePath = getBaseUrlPath();
+            const behavior: ScrollBehavior = isReducedMotion() ? 'auto' : 'smooth';
 
             if (hash === '#home' || hash === '#') {
                 window.history.replaceState(null, '', basePath);
-                document.getElementById('home')?.scrollIntoView();
+                document.getElementById('home')?.scrollIntoView({ behavior });
                 setActiveSection('home');
                 setSelectedProject(null);
                 return;
@@ -537,12 +572,14 @@ export default function Portfolio() {
             }
             const requestedSection = hash.slice(1) || 'home';
             const sectionId = SECTIONS.includes(requestedSection) ? requestedSection : 'home';
-            document.getElementById(sectionId)?.scrollIntoView();
+            document.getElementById(sectionId)?.scrollIntoView({ behavior });
             setActiveSection(sectionId);
         };
         window.addEventListener('popstate', handlePopState);
         window.addEventListener('hashchange', handlePopState);
         return () => {
+            if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
+            sectionObserver?.disconnect();
             window.removeEventListener('scroll', handleScroll);
             window.removeEventListener('popstate', handlePopState);
             window.removeEventListener('hashchange', handlePopState);
@@ -593,7 +630,8 @@ export default function Portfolio() {
                     window.history.pushState({ section: id }, '', `#${id}`);
                 }
             }
-            el.scrollIntoView();
+            const isReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            el.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth' });
             el.setAttribute('tabindex', '-1');
             el.focus({ preventScroll: true });
             setActiveSection(id);
@@ -602,7 +640,7 @@ export default function Portfolio() {
 
     return (
         <div className="min-h-screen bg-[#050505] text-[#FAFAFA] font-body selection:bg-[#474747] selection:text-white">
-            <nav className={`fixed top-3 sm:top-5 inset-x-3 sm:inset-x-6 md:inset-x-8 max-w-[1440px] mx-auto z-[100] transition-all duration-700 ease-out rounded-full flex items-center justify-between px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 bg-black/60 backdrop-blur-2xl ${
+            <nav className={`fixed top-3 sm:top-5 inset-x-3 sm:inset-x-6 md:inset-x-8 max-w-[1440px] mx-auto z-[100] transition-[transform,opacity] duration-700 ease-out rounded-full flex items-center justify-between px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 bg-black/80 backdrop-blur-md ${
                 isAllVisible
                     ? 'translate-y-0 opacity-100 pointer-events-auto'
                     : '-translate-y-8 opacity-0 pointer-events-none'
@@ -816,7 +854,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Experience Section */}
-                <section id="experience" className="py-24 px-6 md:px-12 bg-white/5">
+                <section id="experience" className="cv-auto-tall py-24 px-6 md:px-12 bg-white/5">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-center text-center gap-6 mb-32">
                             <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Path</span>
@@ -852,7 +890,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Services Section */}
-                <section id="services" className="py-32 px-6 md:px-12 bg-[#FAFAFA] text-black rounded-[40px] md:rounded-[80px] relative z-20 shadow-[0_-20px_50px_rgba(0,0,0,0.05)]">
+                <section id="services" className="cv-auto py-32 px-6 md:px-12 bg-[#FAFAFA] text-black rounded-[40px] md:rounded-[80px] relative z-20 shadow-[0_-20px_50px_rgba(0,0,0,0.05)]">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-start gap-4 mb-24">
                             <span className="text-[11px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Expertise</span>
@@ -863,7 +901,7 @@ export default function Portfolio() {
                             {portfolioData.services.map((service, i) => (
                                 <div
                                     key={i}
-                                    className="group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-all duration-700 hover:shadow-[0_30px_60px_rgba(0,0,0,0.1)] relative overflow-hidden"
+                                    className="group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-[background-color,color,border-color] duration-500 hover:shadow-[0_30px_60px_rgba(0,0,0,0.1)] relative overflow-hidden"
                                 >
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-black/[0.02] group-hover:bg-white/5 rounded-bl-full transition-colors" />
 
@@ -887,7 +925,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Projects Section — Google Labs Style */}
-                <section id="projects" className="py-20 sm:py-24 px-4 sm:px-6 md:px-12 bg-[#0A0A0A] overflow-hidden">
+                <section id="projects" className="cv-auto py-20 sm:py-24 px-4 sm:px-6 md:px-12 bg-[#0A0A0A] overflow-clip">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-20">
                             <div className="flex flex-col items-start gap-4">
@@ -904,7 +942,7 @@ export default function Portfolio() {
                         {/* Google Labs Horizontal Carousel Track */}
                         <div
                             ref={projectsTrackRef}
-                            className="flex gap-4 sm:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
+                            className="flex gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
                         >
                             {portfolioData.projects.map((project, i) => (
                                 <div
@@ -922,7 +960,7 @@ export default function Portfolio() {
                                             openProjectModal(project, e.currentTarget);
                                         }
                                     }}
-                                    className="group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] h-[520px] sm:h-[560px] bg-[#0E0E0E] hover:bg-[#141414] border border-white/10 hover:border-white/20 rounded-[28px] sm:rounded-[36px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/20 transition-all duration-500 shadow-2xl shadow-black relative overflow-hidden snap-start"
+                                    className="group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] h-[520px] sm:h-[560px] bg-[#0E0E0E] hover:bg-[#141414] border border-white/10 hover:border-white/20 rounded-[28px] sm:rounded-[36px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/20 transition-[background-color,border-color] duration-300 shadow-2xl shadow-black relative overflow-hidden snap-start"
                                 >
                                     {/* Top Row: Clean Rounded Pill Badges with Category & Tech (Deduplicated, no arrows, no green dots) */}
                                     {(() => {
@@ -1026,14 +1064,14 @@ export default function Portfolio() {
                 </section>
 
                 {/* Documents Section — Google Labs Rounded Carousel Style (Light Monochrome) */}
-                <section id="documents" className="py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-hidden z-10 border border-black/5">
+                <section id="documents" className="cv-auto py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-clip z-10 border border-black/5">
                     <noscript>
                         <style dangerouslySetInnerHTML={{ __html: '[id^="documents-folder-"] { max-height: none !important; opacity: 1 !important; display: block !important; }' }} />
                     </noscript>
-                    {/* Subtle Monochrome Ambient Shapes */}
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-black/[0.03] blur-3xl pointer-events-none" />
-                    <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-black/[0.03] blur-3xl pointer-events-none" />
-                    <div className="absolute -top-24 right-1/4 w-80 h-80 rounded-full bg-white/80 blur-3xl pointer-events-none" />
+                    {/* Subtle Monochrome Ambient Shapes (radial gradients avoid GPU blur filter rasterization) */}
+                    <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,0,0,0.045) 0%, transparent 70%)' }} />
+                    <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,0,0,0.045) 0%, transparent 70%)' }} />
+                    <div className="absolute -top-24 right-1/4 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.85) 0%, transparent 70%)' }} />
 
                     <div className="max-w-[1440px] mx-auto relative z-10">
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-16">
@@ -1051,7 +1089,7 @@ export default function Portfolio() {
                         {/* Google Labs Horizontal Carousel Track */}
                         <div
                             ref={documentsTrackRef}
-                            className="flex gap-5 sm:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
+                            className="flex gap-5 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
                         >
                             {portfolioData.documents.map((folder, i) => {
                                 const theme = DOCUMENT_THEMES[folder.name] || {
@@ -1063,7 +1101,7 @@ export default function Portfolio() {
                                 return (
                                     <div
                                         key={i}
-                                        className="document-card group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] bg-white text-black rounded-[32px] sm:rounded-[36px] p-6 sm:p-7 flex flex-col justify-between border border-black/10 hover:border-black/25 shadow-lg hover:shadow-xl transition-all duration-500 snap-start overflow-hidden relative"
+                                        className="document-card group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] bg-white text-black rounded-[32px] sm:rounded-[36px] p-6 sm:p-7 flex flex-col justify-between border border-black/10 hover:border-black/25 shadow-lg hover:shadow-xl transition-[border-color,transform] duration-300 snap-start overflow-hidden relative"
                                     >
                                         {/* Upper Visual Illustration matching Google Labs card format */}
                                         <div className={`w-full h-[180px] sm:h-[200px] rounded-[24px] p-5 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br ${theme.gradient} border border-black/10 transition-transform duration-500 group-hover:scale-[1.02]`}>
@@ -1085,8 +1123,8 @@ export default function Portfolio() {
                                                 </p>
                                             </div>
 
-                                            {/* Decorative soft blurred circles */}
-                                            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-white/60 blur-xl pointer-events-none" />
+                                            {/* Decorative soft glow without blur filter overhead */}
+                                            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.65) 0%, transparent 70%)' }} />
                                         </div>
 
                                         {/* Middle Content */}
@@ -1186,7 +1224,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Testimonials Section */}
-                <section id="testimonials" className="py-24 px-6 md:px-12 bg-[#0A0A0A]">
+                <section id="testimonials" className="cv-auto-short py-24 px-6 md:px-12 bg-[#0A0A0A]">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-center text-center gap-6 mb-32">
                             <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Feedback</span>
@@ -1197,7 +1235,7 @@ export default function Portfolio() {
                             {portfolioData.testimonials.map((testimonial, i) => (
                                 <div
                                     key={i}
-                                    className="p-10 md:p-14 rounded-[40px] bg-white/5 border border-white/5 relative group hover:border-white/10 transition-all duration-500"
+                                    className="p-10 md:p-14 rounded-[40px] bg-white/5 border border-white/5 relative group hover:border-white/10 transition-[border-color] duration-300"
                                 >
                                     <Quote className="absolute top-10 right-10 text-white/5 w-20 h-20" />
                                     <div className="flex flex-col gap-10">
@@ -1230,7 +1268,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Contact Section */}
-                <section id="contact" className="py-24 px-6 md:px-12 bg-white text-black rounded-[40px] md:rounded-[80px] mb-20 relative z-10">
+                <section id="contact" className="cv-auto-tall py-24 px-6 md:px-12 bg-white text-black rounded-[40px] md:rounded-[80px] mb-20 relative z-10">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="grid lg:grid-cols-12 gap-20">
                             <div className="lg:col-span-6 flex flex-col gap-10">

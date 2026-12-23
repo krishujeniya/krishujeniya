@@ -12,6 +12,7 @@ interface Particle {
   radius: number;
   dashLength: number;
   color: string;
+  colorIndex: number;
   baseAlpha: number;
   currentAlpha: number;
   depthLayer: number;
@@ -27,6 +28,9 @@ export class AntigravityEngine {
   private isRunning = false;
   private isPaused = false;
   private isIntersecting = true;
+  private isScrolling = false;
+  private drawBuckets: Particle[][] = [];
+  private activeParticles: Particle[] = [];
   private animationFrameId: number | null = null;
   private lastTime = 0;
   private lastFrameTime = 0;
@@ -68,7 +72,7 @@ export class AntigravityEngine {
   public initialize(canvas: HTMLCanvasElement): void {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: true });
-    this.dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    this.dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
     this.resize();
     this.refreshBounds();
 
@@ -77,7 +81,7 @@ export class AntigravityEngine {
       if (typeof document !== 'undefined') {
         if (document.hidden) {
           this.pause();
-        } else if (this.isIntersecting) {
+        } else if (this.isIntersecting && !this.isScrolling) {
           this.resume();
         }
       }
@@ -91,7 +95,17 @@ export class AntigravityEngine {
     this.isIntersecting = intersecting;
     if (!intersecting) {
       this.pause();
-    } else if (typeof document === 'undefined' || !document.hidden) {
+    } else if (!this.isScrolling && (typeof document === 'undefined' || !document.hidden)) {
+      this.resume();
+    }
+  }
+
+  public setScrolling(scrolling: boolean): void {
+    if (this.isScrolling === scrolling) return;
+    this.isScrolling = scrolling;
+    if (scrolling) {
+      this.pause();
+    } else if (this.isIntersecting && (typeof document === 'undefined' || !document.hidden)) {
       this.resume();
     }
   }
@@ -99,6 +113,10 @@ export class AntigravityEngine {
   public start(): void {
     if (this.isRunning) return;
     this.isRunning = true;
+    if (this.isScrolling || !this.isIntersecting || (typeof document !== 'undefined' && document.hidden)) {
+      this.isPaused = true;
+      return;
+    }
     this.isPaused = false;
     this.lastTime = performance.now();
     this.lastFrameTime = performance.now();
@@ -114,7 +132,7 @@ export class AntigravityEngine {
   }
 
   public resume(): void {
-    if (!this.isRunning || !this.isPaused || !this.isIntersecting || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!this.isRunning || !this.isPaused || !this.isIntersecting || this.isScrolling || (typeof document !== 'undefined' && document.hidden)) return;
     this.isPaused = false;
     this.lastTime = performance.now();
     this.lastFrameTime = performance.now();
@@ -132,7 +150,7 @@ export class AntigravityEngine {
 
     this.width = w;
     this.height = h;
-    this.dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    this.dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
 
     this.canvas.width = Math.floor(w * this.dpr);
     this.canvas.height = Math.floor(h * this.dpr);
@@ -304,6 +322,7 @@ export class AntigravityEngine {
         radius,
         dashLength,
         color: colors[i % numColors],
+        colorIndex: i % numColors,
         baseAlpha,
         currentAlpha: baseAlpha,
         depthLayer,
@@ -312,11 +331,16 @@ export class AntigravityEngine {
       });
     }
 
+    const totalBuckets = this.config.depthLayers * numColors;
+    if (this.drawBuckets.length !== totalBuckets) {
+      this.drawBuckets = Array.from({ length: totalBuckets }, () => []);
+    }
+
     this.particles = particles;
   }
 
   private tick = (currentTime: number): void => {
-    if (!this.isRunning || this.isPaused || !this.isIntersecting) return;
+    if (!this.isRunning || this.isPaused || !this.isIntersecting || this.isScrolling) return;
 
     this.animationFrameId = requestAnimationFrame(this.tick);
 
@@ -484,36 +508,85 @@ export class AntigravityEngine {
   }
 
   private draw(): void {
-    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!ctx) return;
 
-    this.ctx.clearRect(0, 0, this.width, this.height);
+    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.lineCap = 'round';
 
     const particles = this.particles;
     const len = particles.length;
     const fx = this.focalPoint.x;
     const fy = this.focalPoint.y;
+    const colors = this.config.particleColors;
+    const numColors = colors.length;
+    const buckets = this.drawBuckets;
+    const active = this.activeParticles;
+    const baseOpacity = typeof this.config.particleBaseOpacity === 'number' ? this.config.particleBaseOpacity : 1;
 
+    for (let b = 0; b < buckets.length; b++) {
+      buckets[b].length = 0;
+    }
+    active.length = 0;
+
+    // Group resting particles by (depthLayer, colorIndex) so 480 strokes collapse into <=27 batched draw calls.
     for (let i = 0; i < len; i++) {
       const p = particles[i];
-
-      const dx = p.x - fx;
-      const dy = p.y - fy;
-      const angle = Math.atan2(dy, dx);
-
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-      const halfLen = p.dashLength * 0.5;
-
-      this.ctx.beginPath();
-      this.ctx.strokeStyle = p.color;
-      this.ctx.lineWidth = p.radius * 2;
-      this.ctx.lineCap = 'round';
-      this.ctx.globalAlpha = p.currentAlpha;
-      this.ctx.moveTo(p.x - cosA * halfLen, p.y - sinA * halfLen);
-      this.ctx.lineTo(p.x + cosA * halfLen, p.y + sinA * halfLen);
-      this.ctx.stroke();
+      if (Math.abs(p.currentAlpha - p.baseAlpha) > 0.025) {
+        active.push(p);
+      } else {
+        buckets[p.depthLayer * numColors + p.colorIndex].push(p);
+      }
     }
 
-    this.ctx.globalAlpha = 1.0;
+    const layerWidths = [2.0, 3.1, 4.2];
+    const layerAlphas = [0.45 * baseOpacity, 0.675 * baseOpacity, 0.875 * baseOpacity];
+
+    for (let b = 0; b < buckets.length; b++) {
+      const bucket = buckets[b];
+      if (bucket.length === 0) continue;
+
+      const depthLayer = Math.floor(b / numColors);
+      const colorIndex = b % numColors;
+      ctx.beginPath();
+      ctx.strokeStyle = colors[colorIndex];
+      ctx.lineWidth = layerWidths[depthLayer] ?? 2.6;
+      ctx.globalAlpha = layerAlphas[depthLayer] ?? 0.6 * baseOpacity;
+
+      for (let j = 0; j < bucket.length; j++) {
+        const p = bucket[j];
+        const dx = p.x - fx;
+        const dy = p.y - fy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const halfLen = p.dashLength * 0.5;
+        const ox = (dx / dist) * halfLen;
+        const oy = (dy / dist) * halfLen;
+        ctx.moveTo(p.x - ox, p.y - oy);
+        ctx.lineTo(p.x + ox, p.y + oy);
+      }
+
+      ctx.stroke();
+    }
+
+    // Draw cursor-influenced particles individually to preserve exact per-particle glow.
+    for (let i = 0; i < active.length; i++) {
+      const p = active[i];
+      const dx = p.x - fx;
+      const dy = p.y - fy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const halfLen = p.dashLength * 0.5;
+      const ox = (dx / dist) * halfLen;
+      const oy = (dy / dist) * halfLen;
+
+      ctx.beginPath();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.radius * 2;
+      ctx.globalAlpha = p.currentAlpha;
+      ctx.moveTo(p.x - ox, p.y - oy);
+      ctx.lineTo(p.x + ox, p.y + oy);
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1.0;
   }
 }

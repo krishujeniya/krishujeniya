@@ -348,6 +348,48 @@ test.describe('normal motion suite', () => {
     await page.mouse.move(500, 350);
     await page.waitForTimeout(50);
   });
+
+  test('rapid scroll flings leave zero stuck hidden sections and update active nav', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(portfolioUrl);
+
+    // Simulate rapid touchpad fling down to footer and across middle sections
+    const totalHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (const ratio of [0.25, 0.55, 0.8, 1.0]) {
+      await page.evaluate((y) => {
+        window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+        window.dispatchEvent(new Event('scroll'));
+      }, Math.floor(totalHeight * ratio));
+      await page.waitForTimeout(40);
+    }
+
+    // Dispatch scrollend to mirror browser rest after momentum fling
+    await page.evaluate(() => window.dispatchEvent(new Event('scrollend')));
+    await page.waitForTimeout(150);
+
+    // Verify contact section and project cards are visible and not trapped at opacity: 0
+    await expect(page.locator('#contact')).toBeVisible();
+    const hiddenCards = await page.evaluate(() => {
+      const els = document.querySelectorAll('#projects [role="button"], #documents .document-card, #services .grid > div');
+      return Array.from(els).filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.99).length;
+    });
+    expect(hiddenCards).toBe(0);
+
+    // Scroll directly into #contact so IntersectionObserver marks contact link active
+    await page.evaluate(() => {
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
+    });
+    await expect(page.getByRole('link', { name: 'contact' })).toHaveAttribute('aria-current', 'page');
+
+    // Fling back to top and confirm hero/nav reset cleanly
+    await page.evaluate(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      window.dispatchEvent(new Event('scroll'));
+      window.dispatchEvent(new Event('scrollend'));
+    });
+    await page.waitForTimeout(100);
+    await expect(page.locator('h1').first()).toBeVisible();
+  });
 });
 
 test.describe('responsive navigation and breakpoint isolation', () => {
