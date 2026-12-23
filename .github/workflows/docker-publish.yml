@@ -5,12 +5,10 @@ on:
     branches:
       - main
     paths:
-      - 'Dockerfile*'
-      - 'docker-compose*'
-      - 'nginx.conf'
-      - 'src/**'
-      - 'package*.json'
-      - 'next.config*'
+      - 'deploy/**'
+      - 'frontend/**'
+      - 'scripts/**'
+      - '.github/workflows/docker-publish.yml'
   workflow_dispatch:
 
 permissions:
@@ -52,7 +50,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
+          file: ./deploy/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -1,11 +1,12 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const projectRoot = process.cwd();
-const imagesRoot = resolve(projectRoot, 'public/images');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const imagesRoot = resolve(repoRoot, 'frontend/public/images');
 const outputRoot = resolve(imagesRoot, 'responsive');
-const portfolioSource = await readFile(resolve(projectRoot, 'src/data/portfolio.ts'), 'utf8');
+const portfolioSource = await readFile(resolve(repoRoot, 'frontend/src/data/portfolio.ts'), 'utf8');
 const sourcePaths = new Set(
   [...portfolioSource.matchAll(/['"]\/krishujeniya\/images\/([^'"]+\.webp)['"]/g)]
     .map((match) => match[1]),

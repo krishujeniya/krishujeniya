@@ -1,15 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIDTH = 1200;
 const HEIGHT = 675;
 const LOGO_COLLECTION_DIR = process.env.LOGO_COLLECTION_DIR
-  || (fs.existsSync(path.resolve(process.cwd(), '../../Monochrome_3D_Logo_Collection'))
-    ? path.resolve(process.cwd(), '../../Monochrome_3D_Logo_Collection')
-    : path.resolve(process.cwd(), '../Monochrome_3D_Logo_Collection'));
+  || (fs.existsSync(path.resolve(repoRoot, '../../Monochrome_3D_Logo_Collection'))
+    ? path.resolve(repoRoot, '../../Monochrome_3D_Logo_Collection')
+    : path.resolve(repoRoot, '../Monochrome_3D_Logo_Collection'));
 const LOGOS_4K_DIR = path.join(LOGO_COLLECTION_DIR, '4K_3D_Logos');
-const OUTPUT_DIR = path.resolve(process.cwd(), 'public/images/projects');
+const OUTPUT_DIR = path.resolve(repoRoot, 'frontend/public/images/projects');
 
 /**
  * Transforms a 2160x3840 4K 3D monochrome portrait into a razor-sharp 16:9
@@ -53,7 +55,7 @@ async function generate4KCover(sourceFileName, outputPaths) {
 
   const paths = Array.isArray(outputPaths) ? outputPaths : [outputPaths];
   for (const p of paths) {
-    const fullPath = path.isAbsolute(p) ? p : path.resolve(process.cwd(), p);
+    const fullPath = path.isAbsolute(p) ? p : path.resolve(repoRoot, p);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, finalWebpBuffer);
     console.log(`[OK] Generated 16:9 4K cover: ${p} (from ${sourceFileName})`);
@@ -67,89 +69,89 @@ async function run() {
     // 01. AmberClaw
     {
       source: '01_AmberClaw_4K.png',
-      targets: ['public/images/projects/amberclaw.webp'],
+      targets: ['frontend/public/images/projects/amberclaw.webp'],
     },
     // 02. AGYOS
     {
       source: '02_AGYOS_4K.png',
-      targets: ['public/images/projects/agyos.webp'],
+      targets: ['frontend/public/images/projects/agyos.webp'],
     },
     // 03. Curavex
     {
       source: '03_Curavex_4K.png',
-      targets: ['public/images/projects/curavex.webp'],
+      targets: ['frontend/public/images/projects/curavex.webp'],
     },
     // 04. Sureword
     {
       source: '04_Sureword_4K.png',
-      targets: ['public/images/projects/sureword.webp'],
+      targets: ['frontend/public/images/projects/sureword.webp'],
     },
     // 05. Hajree
     {
       source: '05_Hajree_4K.png',
       targets: [
-        'public/images/projects/hajree.webp',
-        'public/images/projects/face-lock.webp',
+        'frontend/public/images/projects/hajree.webp',
+        'frontend/public/images/projects/face-lock.webp',
       ],
     },
     // 06. Hadron
     {
       source: '06_Hadron_4K.png',
-      targets: ['public/images/projects/hadron.webp'],
+      targets: ['frontend/public/images/projects/hadron.webp'],
     },
     // 07. Scanlark
     {
       source: '07_Scanlark_4K.png',
       targets: [
-        'public/images/projects/scanlark.webp',
-        'public/images/projects/snaptext.webp',
+        'frontend/public/images/projects/scanlark.webp',
+        'frontend/public/images/projects/snaptext.webp',
       ],
     },
     // 08. WaferPulse
     {
       source: '08_WaferPulse_4K.png',
-      targets: ['public/images/projects/waferpulse.webp'],
+      targets: ['frontend/public/images/projects/waferpulse.webp'],
     },
     // 09. Somnostasis
     {
       source: '09_Somnostasis_4K.png',
-      targets: ['public/images/projects/somnostasis.webp'],
+      targets: ['frontend/public/images/projects/somnostasis.webp'],
     },
     // 10. Saygrove
     {
       source: '10_Saygrove_4K.png',
       targets: [
-        'public/images/projects/saygrove.webp',
-        'public/images/projects/echonest.webp',
+        'frontend/public/images/projects/saygrove.webp',
+        'frontend/public/images/projects/echonest.webp',
       ],
     },
     // 12. Strange (Discord bot archive)
     {
       source: '12_Strange_4K.png',
       targets: [
-        'public/images/projects/discord-bot.webp',
-        'public/images/projects/strange.webp',
+        'frontend/public/images/projects/discord-bot.webp',
+        'frontend/public/images/projects/strange.webp',
       ],
     },
     // 13. NetSweep
     {
       source: '13_NetSweep_4K.png',
-      targets: ['public/images/projects/netsweep.webp'],
+      targets: ['frontend/public/images/projects/netsweep.webp'],
     },
     // 14. Salary Prediction
     {
       source: '14_Salary_Prediction_4K.png',
       targets: [
-        'public/images/projects/salary-predictions.webp',
-        'public/images/m1.webp',
+        'frontend/public/images/projects/salary-predictions.webp',
+        'frontend/public/images/m1.webp',
       ],
     },
     // 15. Fitness Recognition
     {
       source: '15_Fitness_Recognition_4K.png',
       targets: [
-        'public/images/projects/fitness-tracker.webp',
-        'public/images/projects/fitness-recognition.webp',
+        'frontend/public/images/projects/fitness-tracker.webp',
+        'frontend/public/images/projects/fitness-recognition.webp',
       ],
     },
   ];
@@ -199,8 +201,8 @@ async function run() {
 
   await sharp(Buffer.from(sparkSvg))
     .webp({ quality: 95, effort: 4 })
-    .toFile('public/images/projects/sparkwa.webp');
-  console.log('[OK] Generated 16:9 4K cover: public/images/projects/sparkwa.webp (SparkWA Bridge Mark)');
+    .toFile(path.join(OUTPUT_DIR, 'sparkwa.webp'));
+  console.log('[OK] Generated 16:9 4K cover: frontend/public/images/projects/sparkwa.webp (SparkWA Bridge Mark)');
 
   console.log(`[SUCCESS] All ${mappings.length} project covers generated from Monochrome 3D Logo Collection.`);
 }

@@ -454,7 +454,19 @@ The repository runs end-to-end browser verification via Playwright connected to 
 
 3. **Run the Test Suite**:
    ```bash
-   npm run test:e2e
+   cd frontend && npm run test:e2e
    ```
 
 *Local Development Fallback*: When running on a clean local environment where the Obscura daemon is not active, `npm run test:e2e` automatically launches the local Playwright Chromium binary. In CI environments (`CI=true`), the Obscura CDP endpoint is strictly required.
+
+---
+
+### Repository Structure
+
+- [`frontend/`](./frontend) — Next.js App Router static export portfolio, Tailwind CSS, motion engine, and Playwright/Obscura E2E tests
+- [`backend/`](./backend) — FastAPI contact service managed with `uv`
+- [`deploy/`](./deploy) — Cloudflare Pages/Workers configs (`wrangler.toml`, `wrangler.worker.jsonc`), edge entrypoint, Pages Functions, and Docker/Nginx setup
+- [`docs/`](./docs) — [Architecture](./docs/architecture.md), [Setup](./docs/setup.md), [Deployment](./docs/deployment.md), setup `guides/`, and verified `resources/` archive
+- [`assets/`](./assets) — Brand banners and SVG badges used in this README
+- [`scripts/`](./scripts) — Document integrity verification, responsive image generation, cover generation, static server, and smoke tests
+- [`.github/`](./.github) — GitHub Actions CI/CD workflows, CodeQL, Dependabot, templates, and [Security Policy](./.github/SECURITY.md)
