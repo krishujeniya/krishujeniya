@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useGsapAnimations } from '@/hooks/useGsapAnimations';
 import Image from 'next/image';
 import { AntigravityCanvas } from '@/components/client-dynamic';
+import { HeroTypewriter, type HeroPhase } from '@/components/hero-typewriter';
 import docsManifest from '../../public/docs-manifest.json';
 
 import { portfolioData } from '@/data/portfolio';
@@ -156,11 +157,10 @@ export default function Portfolio() {
     const [contactMethod, setContactMethod] = useState('');
     const submissionKeyRef = useRef<{ fingerprint: string; id: string } | null>(null);
 
-    // Initial state starts with empty text and typing phase for a direct on-screen start
-    const [typedLine1, setTypedLine1] = useState('');
-    const [typedLine2, setTypedLine2] = useState('');
-    const [heroPhase, setHeroPhase] = useState<'typing' | 'name' | 'buttons' | 'all'>('typing');
-    const [activeCursor, setActiveCursor] = useState<'line1' | 'line2' | null>('line1');
+    const [heroPhase, setHeroPhase] = useState<HeroPhase>('typing');
+    const handleHeroPhaseChange = useCallback((phase: HeroPhase) => {
+        setHeroPhase(phase);
+    }, []);
     const projectsTrackRef = useRef<HTMLDivElement | null>(null);
     const openerRef = useRef<HTMLElement | null>(null);
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -227,163 +227,6 @@ export default function Portfolio() {
             }
         }
     };
-
-    // Hero Typewriter with pause at "AI" and smooth sequence:
-    // 1. Direct start with typing on screen
-    // 2. Name appears after typing completes
-    // 3. Buttons appear after Name
-    // 4. Navbar, chat bubble, particles and all things appear after Buttons
-    useEffect(() => {
-        const isReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const isAutomated = typeof navigator !== 'undefined' && Boolean((navigator as any).webdriver);
-
-        const triggerHomeReady = () => {
-            if (typeof document !== 'undefined') {
-                document.body.classList.add('hero-ready');
-            }
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('hero-typing-complete'));
-            }
-        };
-
-        let timeoutId: NodeJS.Timeout | null = null;
-        let isMounted = true;
-        let isCompleted = false;
-
-        const completeHero = () => {
-            if (isCompleted || !isMounted) return;
-            isCompleted = true;
-            if (timeoutId) {
-                clearTimeout(timeoutId);
-                timeoutId = null;
-            }
-            setTypedLine1('I Build AI Systems');
-            setTypedLine2('That Actually Ship.');
-            setHeroPhase('all');
-            setActiveCursor(null);
-            triggerHomeReady();
-            window.removeEventListener('scroll', onEarlyScroll);
-        };
-
-        const onEarlyScroll = () => {
-            if (window.scrollY > 20) {
-                completeHero();
-            }
-        };
-        window.addEventListener('scroll', onEarlyScroll, { passive: true });
-
-        const navEntries = typeof performance !== 'undefined' ? performance.getEntriesByType('navigation') : [];
-        const isReload = (navEntries.length > 0 && (navEntries[0] as PerformanceNavigationTiming).type === 'reload')
-            || (typeof performance !== 'undefined' && (performance as any).navigation?.type === 1);
-
-        // If reduced motion, test runner, already scrolled, or direct deep hash link: show all immediately
-        if (
-            isReduced ||
-            isAutomated ||
-            (!isReload && typeof window !== 'undefined' && window.scrollY > 20) ||
-            (!isReload && typeof window !== 'undefined' && window.location.hash && window.location.hash !== '#home' && window.location.hash !== '#')
-        ) {
-            completeHero();
-            return () => {
-                isMounted = false;
-                window.removeEventListener('scroll', onEarlyScroll);
-            };
-        }
-
-        const line1Prefix = 'I Build ';
-        const line1Ai = 'AI';
-        const line1Suffix = ' Systems';
-        const line2Full = 'That Actually Ship.';
-
-        let idx = 0;
-        let line1Accum = '';
-        let line2Accum = '';
-
-        const typePrefix = () => {
-            if (!isMounted || isCompleted) return;
-            if (idx < line1Prefix.length) {
-                line1Accum += line1Prefix[idx];
-                setTypedLine1(line1Accum);
-                idx++;
-                timeoutId = setTimeout(typePrefix, 45);
-            } else {
-                idx = 0;
-                typeAi();
-            }
-        };
-
-        const typeAi = () => {
-            if (!isMounted || isCompleted) return;
-            if (idx < line1Ai.length) {
-                line1Accum += line1Ai[idx];
-                setTypedLine1(line1Accum);
-                idx++;
-                timeoutId = setTimeout(typeAi, 60);
-            } else {
-                // Deliberate pause right at the "AI" word
-                timeoutId = setTimeout(() => {
-                    idx = 0;
-                    typeSuffix();
-                }, 400);
-            }
-        };
-
-        const typeSuffix = () => {
-            if (!isMounted || isCompleted) return;
-            if (idx < line1Suffix.length) {
-                line1Accum += line1Suffix[idx];
-                setTypedLine1(line1Accum);
-                idx++;
-                timeoutId = setTimeout(typeSuffix, 40);
-            } else {
-                setActiveCursor('line2');
-                timeoutId = setTimeout(() => {
-                    idx = 0;
-                    typeLine2();
-                }, 180);
-            }
-        };
-
-        const typeLine2 = () => {
-            if (!isMounted || isCompleted) return;
-            if (idx < line2Full.length) {
-                line2Accum += line2Full[idx];
-                setTypedLine2(line2Accum);
-                idx++;
-                timeoutId = setTimeout(typeLine2, 35);
-            } else {
-                // Completed typing!
-                timeoutId = setTimeout(() => {
-                    if (!isMounted || isCompleted) return;
-                    setActiveCursor(null);
-
-                    // Step 1: Name appears first
-                    setHeroPhase('name');
-
-                    // Step 2: Buttons appear next
-                    timeoutId = setTimeout(() => {
-                        if (!isMounted || isCompleted) return;
-                        setHeroPhase('buttons');
-
-                        // Step 3: All remaining elements (navbar, chat bubble, particles, all things) appear
-                        timeoutId = setTimeout(() => {
-                            if (!isMounted || isCompleted) return;
-                            completeHero();
-                        }, 400);
-                    }, 400);
-                }, 180);
-            }
-        };
-
-        // Direct start with typing on screen
-        timeoutId = setTimeout(typePrefix, 80);
-
-        return () => {
-            isMounted = false;
-            if (timeoutId) clearTimeout(timeoutId);
-            window.removeEventListener('scroll', onEarlyScroll);
-        };
-    }, []);
 
     const toggleService = (service: string) => {
         setSelectedServices(prev => {
@@ -681,7 +524,7 @@ export default function Portfolio() {
 
     return (
         <div className="min-h-screen bg-[#050505] text-[#FAFAFA] font-body selection:bg-[#474747] selection:text-white">
-            <nav className={`fixed top-3 sm:top-5 inset-x-3 sm:inset-x-6 md:inset-x-8 max-w-[1440px] mx-auto z-[100] transition-[transform,opacity] duration-700 ease-out rounded-full flex items-center justify-between px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 bg-black/80 backdrop-blur-md ${
+            <nav className={`fixed top-3 sm:top-5 inset-x-3 sm:inset-x-6 md:inset-x-8 max-w-[1440px] mx-auto z-[100] transition-[transform,opacity] duration-300 ease-out rounded-full flex items-center justify-between px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 bg-black/80 backdrop-blur-md ${
                 isAllVisible
                     ? 'translate-y-0 opacity-100 pointer-events-auto'
                     : '-translate-y-8 opacity-0 pointer-events-none'
@@ -698,7 +541,7 @@ export default function Portfolio() {
                             aria-haspopup="true"
                             aria-controls="mobile-menu"
                             aria-label="Toggle mobile menu"
-                            className="flex items-center gap-1.5 text-xs font-black tracking-tighter text-white py-1 px-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-all outline-none"
+                            className="flex items-center gap-1.5 text-xs font-black tracking-tighter text-white py-1 px-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-[background-color,transform] duration-150 outline-none"
                         >
                             <span className="truncate max-w-[130px]">
                                 {activeSection === 'home' ? (
@@ -718,7 +561,7 @@ export default function Portfolio() {
                                 id="mobile-menu"
                                 role="region"
                                 aria-label="Sections menu"
-                                className="absolute top-full left-0 mt-3 w-48 bg-black/95 backdrop-blur-2xl border border-white/10 rounded-2xl p-2 shadow-2xl z-[150] flex flex-col gap-1"
+                                className="absolute top-full left-0 mt-3 w-48 bg-black/95 backdrop-blur-md border border-white/10 rounded-2xl p-2 shadow-2xl z-[150] flex flex-col gap-1"
                             >
                                 {[
                                     { id: 'home', label: 'Home' },
@@ -739,7 +582,7 @@ export default function Portfolio() {
                                             setActiveSection(section.id);
                                             setIsMobileNavOpen(false);
                                         }}
-                                        className={`flex items-center justify-between w-full px-3 py-2 text-left text-[11px] font-black uppercase tracking-[0.2em] rounded-xl transition-all ${
+                                        className={`flex items-center justify-between w-full px-3 py-2 text-left text-[11px] font-black uppercase tracking-[0.2em] rounded-xl transition-colors duration-150 ${
                                             activeSection === section.id
                                                 ? 'bg-white text-black font-black'
                                                 : 'text-[#A1A1A1] hover:text-white hover:bg-white/10'
@@ -778,7 +621,7 @@ export default function Portfolio() {
                                 e.preventDefault();
                                 scrollTo(item);
                             }}
-                            className={`text-[10px] font-black uppercase tracking-[0.25em] transition-all hover:text-white py-1.5 whitespace-nowrap animated-underline ${activeSection === item ? 'text-white' : 'text-white/60'}`}
+                            className={`text-[10px] font-black uppercase tracking-[0.25em] transition-colors duration-150 hover:text-white py-1.5 whitespace-nowrap animated-underline ${activeSection === item ? 'text-white' : 'text-white/60'}`}
                             aria-current={activeSection === item ? 'page' : undefined}
                         >
                             {item}
@@ -796,7 +639,7 @@ export default function Portfolio() {
                             setActiveSection('contact'); // Force immediate update
                         }}
                         aria-label="Hire me for your next project"
-                        className="flex items-center gap-2 bg-white text-black text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] px-4 sm:px-5 py-2 rounded-full transition-all duration-500 shadow-xl shadow-white/5 active:scale-95 whitespace-nowrap hover:bg-[#E0E0E0]"
+                        className="flex items-center gap-2 bg-white text-black text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] px-4 sm:px-5 py-2 rounded-full transition-[background-color,transform] duration-200 shadow-xl shadow-white/5 active:scale-95 whitespace-nowrap hover:bg-[#E0E0E0]"
                     >
                         Hire Me <Mail size={12} className="group-hover:translate-x-1 transition-transform" />
                     </a>
@@ -806,48 +649,34 @@ export default function Portfolio() {
 
             <main id="main-content" tabIndex={-1} className="flex flex-col">
                 <section id="home" className="relative min-h-screen flex flex-col justify-center items-center px-6 md:px-12 py-12 overflow-hidden">
-                    <div className={`transition-opacity duration-1000 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+                    <div className={`transition-opacity duration-300 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
                         <AntigravityCanvas />
                     </div>
                     <div className="max-w-[1440px] mx-auto w-full relative z-10 flex flex-col items-center text-center -translate-y-4 sm:-translate-y-6 md:-translate-y-8">
                         <div className="flex flex-col items-center text-center">
-                            <div className={`hero-name text-lg sm:text-2xl font-black tracking-tighter mb-6 sm:mb-8 transition-all duration-700 ease-out ${isNameVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : '-translate-y-4 opacity-0 pointer-events-none'}`}>
+                            <div className={`hero-name text-lg sm:text-2xl font-black tracking-tighter mb-6 sm:mb-8 transition-[transform,opacity] duration-300 ease-out ${isNameVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : '-translate-y-4 opacity-0 pointer-events-none'}`}>
                                 KRISH <span className="text-[#A1A1A1]">UJENIYA</span>
                             </div>
 
-                             <h1 className="text-[clamp(2.75rem,7.5vw,6.5rem)] sm:text-[7vw] md:text-[6.5vw] lg:text-[6vw] font-black tracking-tighter leading-[0.98] sm:leading-[1.0] uppercase break-words overflow-visible">
-                                <span className="sr-only">I Build AI Systems That Actually Ship.</span>
-                                <span aria-hidden="true" className="text-white drop-shadow-2xl block min-h-[1.1em]">
-                                    {typedLine1}
-                                    {activeCursor === 'line1' && (
-                                        <span className="inline-block w-[3px] h-[0.75em] bg-white ml-1.5 align-middle animate-pulse" />
-                                    )}
-                                </span>
-                                <span aria-hidden="true" className="text-[#A1A1A1] text-color-interpolate hover:text-white block mt-2 sm:mt-3 min-h-[1.1em]">
-                                    {typedLine2}
-                                    {activeCursor === 'line2' && (
-                                        <span className="inline-block w-[3px] h-[0.75em] bg-[#A1A1A1] ml-1.5 align-middle animate-pulse" />
-                                    )}
-                                </span>
-                            </h1>
+                            <HeroTypewriter onPhaseChange={handleHeroPhaseChange} />
 
                             {/* Metrics Removed */}
 
-                            <div className={`hero-buttons flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full sm:w-auto mt-10 sm:mt-12 md:mt-14 transition-all duration-700 ease-out ${isButtonsVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-6 opacity-0 pointer-events-none'}`}>
+                            <div className={`hero-buttons flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full sm:w-auto mt-10 sm:mt-12 md:mt-14 transition-[transform,opacity] duration-300 ease-out ${isButtonsVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-6 opacity-0 pointer-events-none'}`}>
                                 <a
                                     href="#projects"
                                     onClick={(e) => { e.preventDefault(); scrollTo('projects'); setActiveSection('projects'); }}
                                     aria-label="Explore Work and view my case studies"
-                                    className="group w-full sm:w-auto flex items-center justify-center gap-4 bg-white text-black px-12 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] transition-all duration-500 shadow-2xl shadow-white/5"
+                                    className="group w-full sm:w-auto flex items-center justify-center gap-4 bg-white text-black px-12 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] transition-[background-color,transform] duration-200 hover:bg-[#E5E5E5] shadow-2xl shadow-white/5"
                                 >
-                                    Explore Work <Compass size={16} className="group-hover:translate-x-1 transition-transform" aria-hidden="true" />
+                                    Explore Work <Compass size={16} className="group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true" />
                                 </a>
                                 <a
                                     href={portfolioData.profile.socials.calendar}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     aria-label="Book a Call on Google Calendar"
-                                    className="w-full sm:w-auto flex items-center justify-center gap-4 bg-white/5 backdrop-blur-md border border-white/10 px-12 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-white/10 hover:border-white/20 transition-all duration-500"
+                                    className="w-full sm:w-auto flex items-center justify-center gap-4 bg-white/5 border border-white/10 px-12 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-white/10 hover:border-white/20 transition-[background-color,border-color] duration-200"
                                 >
                                     Book a Call <Calendar size={16} aria-hidden="true" />
                                 </a>
@@ -856,7 +685,7 @@ export default function Portfolio() {
                     </div>
                 </section>
 
-                <div className={`transition-opacity duration-1000 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+                <div>
                     <section id="about" className="py-24 px-6 md:px-12 bg-white text-black rounded-[40px] md:rounded-[80px] mt-20 relative z-10">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="grid lg:grid-cols-12 gap-12 items-end mb-20">
@@ -942,11 +771,11 @@ export default function Portfolio() {
                             {portfolioData.services.map((service, i) => (
                                 <div
                                     key={i}
-                                    className="group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-[background-color,color,border-color] duration-500 hover:shadow-[0_30px_60px_rgba(0,0,0,0.1)] relative overflow-hidden"
+                                    className="group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-[background-color,color,border-color] duration-300 relative overflow-hidden"
                                 >
-                                    <div className="absolute top-0 right-0 w-32 h-32 bg-black/[0.02] group-hover:bg-white/5 rounded-bl-full transition-colors" />
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-black/[0.02] group-hover:bg-white/5 rounded-bl-full transition-colors duration-200" />
 
-                                    <div className="w-16 h-16 flex items-center justify-center bg-black text-white rounded-2xl mb-8 group-hover:bg-white group-hover:text-black transition-all duration-500 group-hover:scale-110 shadow-lg">
+                                    <div className="w-16 h-16 flex items-center justify-center bg-black text-white rounded-2xl mb-8 group-hover:bg-white group-hover:text-black transition-[background-color,color,transform] duration-200 group-hover:scale-110 shadow-lg">
                                         <service.icon size={32} />
                                     </div>
                                     <h3 className="text-3xl font-black uppercase tracking-tight mb-4 relative z-10">{service.title}</h3>
@@ -1033,7 +862,7 @@ export default function Portfolio() {
                                     })()}
 
                                     {/* Middle Body: Media Preview (Clean image, responsive height) */}
-                                    <div className="w-full h-[200px] sm:h-[240px] relative rounded-[20px] sm:rounded-[24px] overflow-hidden bg-black/60 my-auto border border-white/5 group-hover:border-white/15 transition-all">
+                                    <div className="w-full h-[200px] sm:h-[240px] relative rounded-[20px] sm:rounded-[24px] overflow-hidden bg-black/60 my-auto border border-white/5 group-hover:border-white/15 transition-colors duration-200">
                                         <Image
                                             src={project.imageUrl}
                                             alt={`${project.title} – AI project by Krish Ujeniya, ${project.category}`}
@@ -1062,7 +891,7 @@ export default function Portfolio() {
 
                                         {/* Bottom Action Pill (No redundant right info text) */}
                                         <div className="pt-2 flex items-center">
-                                            <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/20 group-hover:border-white group-hover:bg-white group-hover:text-black text-white text-[10px] font-black uppercase tracking-wider transition-all duration-300">
+                                            <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/20 group-hover:border-white group-hover:bg-white group-hover:text-black text-white text-[10px] font-black uppercase tracking-wider transition-colors duration-200">
                                                 View case study <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
                                             </span>
                                         </div>
@@ -1089,14 +918,14 @@ export default function Portfolio() {
                             <button
                                 onClick={() => scrollProjects('left')}
                                 aria-label="Previous project"
-                                className="w-12 h-12 rounded-full border border-white/15 bg-white/5 hover:bg-white hover:text-black text-white flex items-center justify-center transition-all duration-300 active:scale-95 shadow-lg"
+                                className="w-12 h-12 rounded-full border border-white/15 bg-white/5 hover:bg-white hover:text-black text-white flex items-center justify-center transition-[background-color,color,transform] duration-200 active:scale-95 shadow-lg"
                             >
                                 <ChevronLeft size={20} />
                             </button>
                             <button
                                 onClick={() => scrollProjects('right')}
                                 aria-label="Next project"
-                                className="w-12 h-12 rounded-full border border-white/15 bg-white/5 hover:bg-white hover:text-black text-white flex items-center justify-center transition-all duration-300 active:scale-95 shadow-lg"
+                                className="w-12 h-12 rounded-full border border-white/15 bg-white/5 hover:bg-white hover:text-black text-white flex items-center justify-center transition-[background-color,color,transform] duration-200 active:scale-95 shadow-lg"
                             >
                                 <ChevronRight size={20} />
                             </button>
@@ -1107,7 +936,7 @@ export default function Portfolio() {
                 {/* Documents Section — Google Labs Rounded Carousel Style (Light Monochrome) */}
                 <section id="documents" className="cv-auto py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-clip z-10 border border-black/5">
                     <noscript>
-                        <style dangerouslySetInnerHTML={{ __html: '[id^="documents-folder-"] { max-height: none !important; opacity: 1 !important; display: block !important; }' }} />
+                        <style dangerouslySetInnerHTML={{ __html: '[id^="documents-folder-"] { grid-template-rows: 1fr !important; opacity: 1 !important; display: grid !important; }' }} />
                     </noscript>
                     {/* Subtle Monochrome Ambient Shapes (radial gradients avoid GPU blur filter rasterization) */}
                     <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,0,0,0.045) 0%, transparent 70%)' }} />
@@ -1185,7 +1014,7 @@ export default function Portfolio() {
                                                 aria-label={expandedFolder === i ? `Collapse ${folder.name}` : `View Docs in ${folder.name}`}
                                                 aria-expanded={expandedFolder === i}
                                                 aria-controls={`documents-folder-${i}`}
-                                                className="flex items-center justify-between w-full py-3.5 px-5 rounded-full bg-black/5 hover:bg-black hover:text-white text-black font-black text-[10px] uppercase tracking-[0.2em] border border-black/10 hover:border-black transition-all duration-300 active:scale-95"
+                                                className="flex items-center justify-between w-full py-3.5 px-5 rounded-full bg-black/5 hover:bg-black hover:text-white text-black font-black text-[10px] uppercase tracking-[0.2em] border border-black/10 hover:border-black transition-[background-color,color,border-color,transform] duration-200 active:scale-95"
                                             >
                                                 <span>{expandedFolder === i ? 'Collapse Docs' : 'View Docs'}</span>
                                                 <span className="flex items-center gap-1.5">
@@ -1198,16 +1027,15 @@ export default function Portfolio() {
                                                 </span>
                                             </button>
 
-                                            {/* Expanded File Drawer */}
+                                            {/* Expanded File Drawer (CSS grid row transition avoids max-height reflows) */}
                                             <div
                                                 id={`documents-folder-${i}`}
-                                                className="overflow-hidden transition-all duration-500 w-full"
-                                                style={{
-                                                    maxHeight: expandedFolder === i ? '400px' : '0px',
-                                                    opacity: expandedFolder === i ? 1 : 0,
-                                                }}
+                                                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] w-full ${
+                                                    expandedFolder === i ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                                                }`}
                                                 aria-hidden={expandedFolder !== i}
                                             >
+                                                <div className="min-h-0 overflow-hidden">
                                                 <div className="pt-3 space-y-2 w-full max-h-56 overflow-y-auto pr-1">
                                                     {folder.files.map((file, fi) => {
                                                         const manifestKey = `${folder.path}/${file.name}`;
@@ -1221,7 +1049,7 @@ export default function Portfolio() {
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
                                                                 tabIndex={expandedFolder === i ? 0 : -1}
-                                                                className="flex items-center justify-between p-2.5 rounded-xl bg-black/5 hover:bg-black/10 border border-black/5 transition-all text-black w-full min-w-0 group/file"
+                                                                className="flex items-center justify-between p-2.5 rounded-xl bg-black/5 hover:bg-black/10 border border-black/5 transition-colors duration-150 text-black w-full min-w-0 group/file"
                                                             >
                                                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                                     <File size={13} className="text-neutral-500 group-hover/file:text-black shrink-0" aria-hidden="true" />
@@ -1237,6 +1065,7 @@ export default function Portfolio() {
                                                         );
                                                     })}
                                                 </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1249,14 +1078,14 @@ export default function Portfolio() {
                             <button
                                 onClick={() => scrollDocuments('left')}
                                 aria-label="Previous documents"
-                                className="w-12 h-12 rounded-full border border-black/15 bg-white hover:bg-black hover:text-white text-black flex items-center justify-center transition-all duration-300 active:scale-95 shadow-md"
+                                className="w-12 h-12 rounded-full border border-black/15 bg-white hover:bg-black hover:text-white text-black flex items-center justify-center transition-[background-color,color,transform] duration-200 active:scale-95 shadow-md"
                             >
                                 <ChevronLeft size={20} />
                             </button>
                             <button
                                 onClick={() => scrollDocuments('right')}
                                 aria-label="Next documents"
-                                className="w-12 h-12 rounded-full border border-black/15 bg-white hover:bg-black hover:text-white text-black flex items-center justify-center transition-all duration-300 active:scale-95 shadow-md"
+                                className="w-12 h-12 rounded-full border border-black/15 bg-white hover:bg-black hover:text-white text-black flex items-center justify-center transition-[background-color,color,transform] duration-200 active:scale-95 shadow-md"
                             >
                                 <ChevronRight size={20} />
                             </button>
@@ -1499,13 +1328,13 @@ export default function Portfolio() {
                                                     <label htmlFor="form-name" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                         Name <span aria-hidden="true" className="text-black font-black">*</span>
                                                     </label>
-                                                    <input id="form-name" name="name" type="text" maxLength={100} autoComplete="name" placeholder="YOUR NAME" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30" />
+                                                    <input id="form-name" name="name" type="text" maxLength={100} autoComplete="name" placeholder="YOUR NAME" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30" />
                                                 </div>
                                                 <div className="flex flex-col gap-3">
                                                     <label htmlFor="form-email" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                         Email <span aria-hidden="true" className="text-black font-black">*</span>
                                                     </label>
-                                                    <input id="form-email" name="email" type="email" maxLength={120} autoComplete="email" placeholder="YOUR EMAIL" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30" />
+                                                    <input id="form-email" name="email" type="email" maxLength={120} autoComplete="email" placeholder="YOUR EMAIL" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30" />
                                                 </div>
                                             </div>
 
@@ -1514,14 +1343,14 @@ export default function Portfolio() {
                                                     <label htmlFor="form-company" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                         Company / Organization <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                     </label>
-                                                    <input id="form-company" name="company" type="text" maxLength={150} autoComplete="organization" placeholder="COMPANY NAME" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30" />
+                                                    <input id="form-company" name="company" type="text" maxLength={150} autoComplete="organization" placeholder="COMPANY NAME" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30" />
                                                 </div>
                                                 <div className="flex flex-col gap-3">
                                                     <label htmlFor="form-role" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                         Your Role <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <select id="form-role" name="role" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                                                        <select id="form-role" name="role" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 appearance-none cursor-pointer">
                                                             <option value="">SELECT YOUR ROLE (OPTIONAL)</option>
                                                             {["Founder / Co-founder", "CTO / VP Engineering", "Engineering Lead / Manager", "Product Manager", "Data / ML Team Lead", "Individual / Freelancer", "Other"].map(role => (
                                                                 <option key={role} value={role}>{role.toUpperCase()}</option>
@@ -1546,7 +1375,7 @@ export default function Portfolio() {
                                                             type="button"
                                                             onClick={() => toggleService(service)}
                                                             aria-pressed={selectedServices.includes(service)}
-                                                            className={`text-[9px] font-black uppercase tracking-[0.1em] px-4 py-2 rounded-full border transition-all ${
+                                                            className={`text-[9px] font-black uppercase tracking-[0.1em] px-4 py-2 rounded-full border transition-colors duration-150 ${
                                                                 selectedServices.includes(service)
                                                                 ? 'bg-black text-white border-black'
                                                                 : 'bg-black/5 text-[#A1A1A1] border-transparent hover:border-black/20'
@@ -1582,7 +1411,7 @@ export default function Portfolio() {
                                                             type="button"
                                                             onClick={() => toggleStage(stage)}
                                                             aria-pressed={selectedStages.includes(stage)}
-                                                            className={`text-[9px] font-black uppercase tracking-[0.1em] px-4 py-2 rounded-full border transition-all ${
+                                                            className={`text-[9px] font-black uppercase tracking-[0.1em] px-4 py-2 rounded-full border transition-colors duration-150 ${
                                                                 selectedStages.includes(stage)
                                                                 ? 'bg-black text-white border-black'
                                                                 : 'bg-black/5 text-[#A1A1A1] border-transparent hover:border-black/20'
@@ -1611,7 +1440,7 @@ export default function Portfolio() {
                                                 <label htmlFor="form-tech-stack" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                     Current Tech Stack <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                 </label>
-                                                <input id="form-tech-stack" name="techStack" type="text" maxLength={200} placeholder="e.g. Python, AWS, Pinecone, LangChain..." className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30" />
+                                                <input id="form-tech-stack" name="techStack" type="text" maxLength={200} placeholder="e.g. Python, AWS, Pinecone, LangChain..." className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30" />
                                                 <span className="text-[9px] font-medium text-[#525252] mt-1">Helps estimate integration complexity before we talk.</span>
                                             </div>
 
@@ -1622,7 +1451,7 @@ export default function Portfolio() {
                                                         Budget Range <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <select id="form-budget" name="budget" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                                                        <select id="form-budget" name="budget" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 appearance-none cursor-pointer">
                                                             <option value="">SELECT BUDGET (OPTIONAL)</option>
                                                             {["Under $5,000", "$5,000–$15,000", "$15,000–$30,000", "$30,000+", "Let's Discuss"].map(budget => (
                                                                 <option key={budget} value={budget}>{budget.toUpperCase()}</option>
@@ -1638,7 +1467,7 @@ export default function Portfolio() {
                                                         Desired Timeline <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <select id="form-timeline" name="timeline" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                                                        <select id="form-timeline" name="timeline" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 appearance-none cursor-pointer">
                                                             <option value="">SELECT TIMELINE (OPTIONAL)</option>
                                                             {["ASAP (within 2 weeks)", "1–3 months", "3–6 months", "Flexible", "No hard deadline"].map(timeline => (
                                                                 <option key={timeline} value={timeline}>{timeline.toUpperCase()}</option>
@@ -1657,7 +1486,7 @@ export default function Portfolio() {
                                                         How Did You Find Me <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <select id="form-source" name="discoverySource" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                                                        <select id="form-source" name="discoverySource" defaultValue="" className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 appearance-none cursor-pointer">
                                                             <option value="">SELECT SOURCE (OPTIONAL)</option>
                                                             {["LinkedIn", "GitHub", "Google Search", "Hugging Face", "Personal Referral", "Medium", "Other"].map(source => (
                                                                 <option key={source} value={source}>{source.toUpperCase()}</option>
@@ -1678,7 +1507,7 @@ export default function Portfolio() {
                                                             name="contactMethod"
                                                             defaultValue=""
                                                             onChange={(e) => setContactMethod(e.target.value)}
-                                                            className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer"
+                                                            className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 appearance-none cursor-pointer"
                                                         >
                                                             <option value="">SELECT METHOD (OPTIONAL)</option>
                                                             {["Email", "Schedule a Call", "WhatsApp", "No Preference"].map(method => (
@@ -1703,7 +1532,7 @@ export default function Portfolio() {
                                                                 autoComplete="tel"
                                                                 placeholder="+1 (555) 000-0000"
                                                                 required
-                                                                className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30"
+                                                                className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30"
                                                             />
                                                         </div>
                                                     )}
@@ -1719,7 +1548,7 @@ export default function Portfolio() {
                                                                 maxLength={25}
                                                                 autoComplete="tel"
                                                                 placeholder="+1 (555) 000-0000"
-                                                                className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30"
+                                                                className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30"
                                                             />
                                                         </div>
                                                     </noscript>
@@ -1730,7 +1559,7 @@ export default function Portfolio() {
                                                 <label htmlFor="form-message" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
                                                     Project Details <span aria-hidden="true" className="text-black font-black">*</span>
                                                 </label>
-                                                <textarea id="form-message" name="message" rows={4} maxLength={3000} placeholder="TELL ME ABOUT YOUR PROJECT" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-all placeholder:text-[#999999]/30 resize-none" />
+                                                <textarea id="form-message" name="message" rows={4} maxLength={3000} placeholder="TELL ME ABOUT YOUR PROJECT" required className="w-full bg-transparent border-0 border-b border-[#E0E0E0] py-4 text-sm font-black uppercase tracking-[0.2em] focus:ring-0 focus:border-black transition-[border-color] duration-150 placeholder:text-[#999999]/30 resize-none" />
                                             </div>
 
                                             <p className="text-[10px] font-medium text-[#525252] leading-relaxed">
@@ -1757,7 +1586,7 @@ export default function Portfolio() {
                                                         disabled={isSubmitting}
                                                         aria-label={isSubmitting ? "Sending inquiry, please wait" : "Send inquiry"}
                                                         aria-busy={isSubmitting}
-                                                        className="w-full flex items-center justify-center gap-4 bg-black text-white py-8 rounded-full text-sm font-black uppercase tracking-[0.3em] hover:bg-black/80 hover:scale-[0.98] transition-all duration-500 mt-8 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                        className="w-full flex items-center justify-center gap-4 bg-black text-white py-8 rounded-full text-sm font-black uppercase tracking-[0.3em] hover:bg-black/80 hover:scale-[0.98] transition-[background-color,transform,opacity] duration-200 mt-8 disabled:opacity-50 disabled:cursor-not-allowed"
                                                     >
                                                         {isSubmitting ? 'Sending…' : 'SEND INQUIRY'} <ChevronRight size={18} aria-hidden="true" />
                                                     </button>
@@ -1780,7 +1609,7 @@ export default function Portfolio() {
                 </div>
             </main>
 
-            <footer className={`pt-20 sm:pt-28 pb-12 px-4 sm:px-8 md:px-12 border-t border-white/5 bg-[#050505] text-[#FAFAFA] relative overflow-hidden transition-opacity duration-1000 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+            <footer className={`pt-20 sm:pt-28 pb-12 px-4 sm:px-8 md:px-12 border-t border-white/5 bg-[#050505] text-[#FAFAFA] relative overflow-hidden transition-opacity duration-300 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
                 <AntigravityCanvas />
                 <div className="max-w-[1440px] mx-auto flex flex-col items-center relative z-10">
                     {/* Top Row: Tagline & Social Links */}
@@ -1845,7 +1674,7 @@ export default function Portfolio() {
                             className={`group flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.25em] text-[#A1A1A1] hover:text-white transition-colors ${scrolled ? 'opacity-100' : 'opacity-70'}`}
                         >
                             Back to Top
-                            <span className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center group-hover:border-white/30 transition-all bg-white/5">
+                            <span className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center group-hover:border-white/30 transition-colors duration-200 bg-white/5">
                                 <ArrowUp size={14} aria-hidden="true" />
                             </span>
                         </button>
@@ -1859,11 +1688,12 @@ export default function Portfolio() {
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="modal-title"
-                    className="fixed inset-0 z-[500] flex items-center justify-center p-4 sm:p-12 bg-black/95 backdrop-blur-2xl animate-[fadeIn_0.25s_ease_forwards]"
+                    className="fixed inset-0 z-[500] flex items-center justify-center p-4 sm:p-12 bg-black/90 backdrop-blur-sm animate-[fadeIn_0.18s_cubic-bezier(0.16,1,0.3,1)_forwards]"
                     onClick={() => closeProjectModal()}
                 >
                     <div
-                        className="w-full max-w-6xl bg-[#0A0A0A] border border-white/10 rounded-[32px] sm:rounded-[64px] overflow-hidden grid lg:grid-cols-12 max-h-full overflow-y-auto relative animate-[scaleIn_0.3s_ease_forwards]"
+                        className="w-full max-w-6xl bg-[#0A0A0A] border border-white/10 rounded-[32px] sm:rounded-[64px] overflow-hidden grid lg:grid-cols-12 max-h-full overflow-y-auto relative animate-[scaleIn_0.22s_cubic-bezier(0.16,1,0.3,1)_forwards]"
+                        style={{ contain: 'layout style paint' }}
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="lg:col-span-5 relative h-[350px] lg:h-auto">
@@ -1881,7 +1711,7 @@ export default function Portfolio() {
                                 <button
                                     onClick={() => closeProjectModal()}
                                     aria-label="Close project details"
-                                    className="w-12 h-12 flex items-center justify-center bg-white/10 backdrop-blur-md rounded-full text-white hover:bg-white hover:text-black transition-all"
+                                    className="w-12 h-12 flex items-center justify-center bg-white/10 backdrop-blur-sm rounded-full text-white hover:bg-white hover:text-black transition-colors duration-200"
                                 >
                                     <X size={20} aria-hidden="true" />
                                 </button>
@@ -1926,7 +1756,7 @@ export default function Portfolio() {
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         aria-label={`${selectedProject.linkType === 'repo' ? 'View Repository' : 'View Space'} for ${selectedProject.title}`}
-                                        className="flex-grow flex items-center justify-between bg-white text-black px-8 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-[#474747] hover:text-white transition-all duration-500"
+                                        className="flex-grow flex items-center justify-between bg-white text-black px-8 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-[#474747] hover:text-white transition-colors duration-200"
                                     >
                                         {selectedProject.linkType === 'repo' ? 'View Repository' : 'View Space'} <ArrowUpRight size={16} aria-hidden="true" />
                                     </a>

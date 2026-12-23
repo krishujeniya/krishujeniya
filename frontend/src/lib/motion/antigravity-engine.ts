@@ -344,7 +344,9 @@ export class AntigravityEngine {
 
     this.animationFrameId = requestAnimationFrame(this.tick);
 
-    const minFrameInterval = this.config.targetFps > 0 ? 1000 / this.config.targetFps : 0;
+    // Dynamic FPS: smooth 60fps during pointer interaction, calm 30fps while idle.
+    const activeFps = this.pointer.active ? this.config.targetFps : Math.min(this.config.targetFps, 30);
+    const minFrameInterval = activeFps > 0 ? 1000 / activeFps : 0;
     const elapsed = currentTime - this.lastFrameTime;
     if (minFrameInterval > 0 && elapsed < minFrameInterval - 1) {
       return;
@@ -428,10 +430,11 @@ export class AntigravityEngine {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
 
-      // Jellyfish rhythmic breathing & undulating wave propagation (zero rotation)
+      // Jellyfish rhythmic breathing & undulating wave propagation (zero rotation).
+      // Algebraic cubic pulse replaces slow Math.pow(..., 2.2) per particle.
       const phase = (timeSec * 2 * Math.PI) / breathingPeriod + p.noisePhase;
-      // Asymmetric pulse: swift bell contraction, slow buoyant gliding expansion
-      const pulse = Math.pow(Math.max(0, Math.sin(phase)), 2.2) * 1.5 - 0.4 * Math.cos(phase);
+      const sinPhase = Math.sin(phase);
+      const pulse = (sinPhase > 0 ? sinPhase * sinPhase * sinPhase : 0) * 1.5 - 0.4 * Math.cos(phase);
       const tentacleWave = Math.sin(phase - p.baseRadius * 0.012) * (breathingAmplitude * 1.4);
       const radialOffset = (pulse * breathingAmplitude * 1.6 + tentacleWave) * p.layerSpeed;
       const curRadius = Math.max(25, p.baseRadius + radialOffset);
@@ -557,7 +560,7 @@ export class AntigravityEngine {
         const p = bucket[j];
         const dx = p.x - fx;
         const dy = p.y - fy;
-        const dist = Math.hypot(dx, dy) || 1;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
         const halfLen = p.dashLength * 0.5;
         const ox = (dx / dist) * halfLen;
         const oy = (dy / dist) * halfLen;
@@ -573,7 +576,7 @@ export class AntigravityEngine {
       const p = active[i];
       const dx = p.x - fx;
       const dy = p.y - fy;
-      const dist = Math.hypot(dx, dy) || 1;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
       const halfLen = p.dashLength * 0.5;
       const ox = (dx / dist) * halfLen;
       const oy = (dy / dist) * halfLen;

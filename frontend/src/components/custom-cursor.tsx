@@ -37,6 +37,7 @@ export const CustomCursor = () => {
         let ringX = 0, ringY = 0;
         let mouseX = 0, mouseY = 0;
         let isFirstMove = true;
+        let isHiddenLocal = true;
 
         let tickerActive = false;
 
@@ -60,7 +61,10 @@ export const CustomCursor = () => {
         const syncTicker = () => {
             const automated = Boolean(typeof navigator !== 'undefined' && navigator.webdriver);
             if (!hoverMedia.matches || automated) {
-                setIsHidden(true);
+                if (!isHiddenLocal) {
+                    isHiddenLocal = true;
+                    setIsHidden(true);
+                }
                 if (tickerActive) {
                     gsap.ticker.remove(updateRing);
                     tickerActive = false;
@@ -96,19 +100,24 @@ export const CustomCursor = () => {
                 gsap.ticker.add(updateRing);
                 tickerActive = true;
             }
-            setIsHidden(false);
+            if (isHiddenLocal) {
+                isHiddenLocal = false;
+                setIsHidden(false);
+            }
         };
 
         const onPointerOver = (e: PointerEvent) => {
             if (!hoverMedia.matches || e.pointerType === 'touch') return;
             const target = e.target as HTMLElement;
             if (target.closest('a, button, input, textarea, [role="button"], .cursor-pointer')) {
+                ring.style.borderColor = 'rgba(255,255,255,0.95)';
+                dot.style.backgroundColor = '#ffffff';
                 if (motionMedia.matches) {
-                    gsap.set(ring, { scale: 1.375, borderColor: 'rgba(255,255,255,0.95)' });
-                    gsap.set(dot, { scale: 1.4, backgroundColor: '#ffffff' });
+                    gsap.set(ring, { scale: 1.375 });
+                    gsap.set(dot, { scale: 1.4 });
                 } else {
-                    gsap.to(ring, { scale: 1.375, borderColor: 'rgba(255,255,255,0.95)', duration: 0.2, ease: 'power2.out' });
-                    gsap.to(dot, { scale: 1.4, backgroundColor: '#ffffff', duration: 0.15, ease: 'power2.out' });
+                    gsap.to(ring, { scale: 1.375, duration: 0.16, ease: 'power2.out' });
+                    gsap.to(dot, { scale: 1.4, duration: 0.12, ease: 'power2.out' });
                 }
             }
         };
@@ -117,18 +126,23 @@ export const CustomCursor = () => {
             if (!hoverMedia.matches || e.pointerType === 'touch') return;
             const target = e.target as HTMLElement;
             if (target.closest('a, button, input, textarea, [role="button"], .cursor-pointer')) {
+                ring.style.borderColor = 'rgba(255,255,255,0.7)';
+                dot.style.backgroundColor = 'rgba(255,255,255,0.9)';
                 if (motionMedia.matches) {
-                    gsap.set(ring, { scale: 1, borderColor: 'rgba(255,255,255,0.7)' });
-                    gsap.set(dot, { scale: 1, backgroundColor: 'rgba(255,255,255,0.9)' });
+                    gsap.set(ring, { scale: 1 });
+                    gsap.set(dot, { scale: 1 });
                 } else {
-                    gsap.to(ring, { scale: 1, borderColor: 'rgba(255,255,255,0.7)', duration: 0.2, ease: 'power2.out' });
-                    gsap.to(dot, { scale: 1, backgroundColor: 'rgba(255,255,255,0.9)', duration: 0.15, ease: 'power2.out' });
+                    gsap.to(ring, { scale: 1, duration: 0.16, ease: 'power2.out' });
+                    gsap.to(dot, { scale: 1, duration: 0.12, ease: 'power2.out' });
                 }
             }
         };
 
         const onMouseLeave = () => {
-            setIsHidden(true);
+            if (!isHiddenLocal) {
+                isHiddenLocal = true;
+                setIsHidden(true);
+            }
             isFirstMove = true;
         };
 

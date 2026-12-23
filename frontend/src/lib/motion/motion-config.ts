@@ -28,8 +28,8 @@ export interface AntigravityConfig {
 
 export const defaultAntigravityConfig: AntigravityConfig = {
   targetFps: 60,
-  particleCountDesktop: 480,
-  particleCountMobile: 150,
+  particleCountDesktop: 360,
+  particleCountMobile: 140,
   cursorInfluenceRadius: 180,
   pointerSmoothing: 0.32,
   springStiffness: 0.045,

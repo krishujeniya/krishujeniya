@@ -115,10 +115,24 @@ export function useGsapAnimations() {
               const els = gsap.utils.toArray<HTMLElement>(selector);
               if (!els.length) return;
 
-              const { y = 40, x = 0, scale = 1 } = opts;
-              gsap.set(els, { opacity: 0, y, x, scale });
+              const viewportBottom = window.innerHeight;
+              const toHide: HTMLElement[] = [];
 
               for (const el of els) {
+                const rect = el.getBoundingClientRect();
+                // Keep elements already inside or above the viewport visible immediately (no flash or Obscura IO race).
+                if (rect.top < viewportBottom) {
+                  gsap.set(el, { opacity: 1, y: 0, x: 0, scale: 1, clearProps: 'transform' });
+                } else {
+                  toHide.push(el);
+                }
+              }
+
+              if (!toHide.length) return;
+              const { y = 40, x = 0, scale = 1 } = opts;
+              gsap.set(toHide, { opacity: 0, y, x, scale });
+
+              for (const el of toHide) {
                 pendingReveals.set(el, opts);
                 revealObserver?.observe(el);
               }
@@ -182,12 +196,10 @@ export function useGsapAnimations() {
 
             if (supportsScrollEnd) {
               window.addEventListener('scrollend', settlePassedElements, { passive: true });
-            } else {
-              window.addEventListener('scroll', onScrollFallback, { passive: true });
             }
+            window.addEventListener('scroll', onScrollFallback, { passive: true });
             window.addEventListener('resize', settlePassedElements, { passive: true });
-            // Immediately settle any elements already inside/above the viewport when raf runs
-            // (prevents a race where early scrollend fires before registerReveal hides elements).
+            // Immediately settle any elements already inside/above the viewport when raf runs.
             settlePassedElements();
 
             cleanupScroll = () => {
@@ -197,9 +209,8 @@ export function useGsapAnimations() {
               }
               if (supportsScrollEnd) {
                 window.removeEventListener('scrollend', settlePassedElements);
-              } else {
-                window.removeEventListener('scroll', onScrollFallback);
               }
+              window.removeEventListener('scroll', onScrollFallback);
               window.removeEventListener('resize', settlePassedElements);
             };
 
