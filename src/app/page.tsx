@@ -457,9 +457,28 @@ export default function Portfolio() {
         const isReducedMotion = () =>
             typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        // Track active section off the synchronous scroll path using IntersectionObserver.
+        // Track active section off the synchronous scroll path using IntersectionObserver
+        // plus a scrollend/idle fallback (zero layout reads during active fast scroll).
         const visibleSections = new Map<string, number>();
         let sectionObserver: IntersectionObserver | null = null;
+        let activeSettleTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const computeActiveFromLayout = () => {
+            if (window.scrollY < 100) {
+                setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
+                return;
+            }
+            const threshold = window.innerHeight * 0.35;
+            let activeId = 'home';
+            for (const id of SECTIONS) {
+                const el = document.getElementById(id);
+                if (!el) continue;
+                if (el.getBoundingClientRect().top <= threshold) {
+                    activeId = id;
+                }
+            }
+            setActiveSection((prev) => (prev === activeId ? prev : activeId));
+        };
 
         const updateActiveFromVisible = () => {
             if (window.scrollY < 100) {
@@ -475,25 +494,35 @@ export default function Portfolio() {
             }
         };
 
-        sectionObserver = new IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    const id = entry.target.id;
-                    if (entry.isIntersecting) {
-                        visibleSections.set(id, entry.intersectionRatio);
-                    } else {
-                        visibleSections.delete(id);
+        if (typeof IntersectionObserver !== 'undefined') {
+            sectionObserver = new IntersectionObserver(
+                (entries) => {
+                    for (const entry of entries) {
+                        const id = entry.target.id;
+                        if (entry.isIntersecting) {
+                            visibleSections.set(id, entry.intersectionRatio);
+                        } else {
+                            visibleSections.delete(id);
+                        }
                     }
-                }
-                updateActiveFromVisible();
-            },
-            { rootMargin: '-25% 0px -65% 0px', threshold: 0 }
-        );
+                    updateActiveFromVisible();
+                },
+                { rootMargin: '-25% 0px -65% 0px', threshold: 0 }
+            );
 
-        for (const id of SECTIONS) {
-            const el = document.getElementById(id);
-            if (el) sectionObserver.observe(el);
+            for (const id of SECTIONS) {
+                const el = document.getElementById(id);
+                if (el) sectionObserver.observe(el);
+            }
         }
+
+        const onScrollEnd = () => {
+            if (activeSettleTimer) {
+                clearTimeout(activeSettleTimer);
+                activeSettleTimer = null;
+            }
+            computeActiveFromLayout();
+        };
 
         // Gate setScrolled with a ref + rAF so React only re-renders when crossing scrollY = 50.
         let scrolledState = window.scrollY > 50;
@@ -501,6 +530,8 @@ export default function Portfolio() {
         setScrolled(scrolledState);
 
         const handleScroll = () => {
+            if (activeSettleTimer) clearTimeout(activeSettleTimer);
+            activeSettleTimer = setTimeout(onScrollEnd, 100);
             if (scrollRaf !== null) return;
             scrollRaf = requestAnimationFrame(() => {
                 scrollRaf = null;
@@ -514,6 +545,9 @@ export default function Portfolio() {
                 }
             });
         };
+
+        const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
+        computeActiveFromLayout();
 
         // Enforce base URL reset on reload across all deployment platforms
         if (typeof window !== 'undefined') {
@@ -547,6 +581,9 @@ export default function Portfolio() {
         }
 
         window.addEventListener('scroll', handleScroll, { passive: true });
+        if (supportsScrollEnd) {
+            window.addEventListener('scrollend', onScrollEnd, { passive: true });
+        }
         const handlePopState = () => {
             const hash = window.location.hash;
             const basePath = getBaseUrlPath();
@@ -578,9 +615,13 @@ export default function Portfolio() {
         window.addEventListener('popstate', handlePopState);
         window.addEventListener('hashchange', handlePopState);
         return () => {
+            if (activeSettleTimer) clearTimeout(activeSettleTimer);
             if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
             sectionObserver?.disconnect();
             window.removeEventListener('scroll', handleScroll);
+            if (supportsScrollEnd) {
+                window.removeEventListener('scrollend', onScrollEnd);
+            }
             window.removeEventListener('popstate', handlePopState);
             window.removeEventListener('hashchange', handlePopState);
         };
