@@ -365,15 +365,17 @@ test.describe('normal motion suite', () => {
 
     // Dispatch scrollend to mirror browser rest after momentum fling
     await page.evaluate(() => window.dispatchEvent(new Event('scrollend')));
-    await page.waitForTimeout(150);
 
-    // Verify contact section and project cards are visible and not trapped at opacity: 0
+    // Verify contact section and all passed/visible cards settle at opacity 1 without getting stuck
     await expect(page.locator('#contact')).toBeVisible();
-    const hiddenCards = await page.evaluate(() => {
-      const els = document.querySelectorAll('#projects [role="button"], #documents .document-card, #services .grid > div');
-      return Array.from(els).filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.99).length;
-    });
-    expect(hiddenCards).toBe(0);
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const els = document.querySelectorAll('#projects [role="button"], #documents .document-card, #services .grid > div');
+        return Array.from(els)
+          .filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.99)
+          .map((el) => `${el.closest('section')?.id || 'unknown'}:${getComputedStyle(el).opacity}`);
+      });
+    }, { timeout: 2000 }).toEqual([]);
 
     // Scroll directly into #contact so IntersectionObserver marks contact link active
     await page.evaluate(() => {

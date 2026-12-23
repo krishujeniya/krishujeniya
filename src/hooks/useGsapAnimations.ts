@@ -51,13 +51,23 @@ export function useGsapAnimations() {
 
             // Shared batched IntersectionObserver replaces 40+ ScrollTrigger instances (O(1) scroll overhead).
             const pendingReveals = new Map<HTMLElement, RevealConfig>();
+            const inFlightReveals = new Set<HTMLElement>();
+
+            const snapElementVisible = (el: HTMLElement) => {
+              pendingReveals.delete(el);
+              inFlightReveals.delete(el);
+              revealObserver?.unobserve(el);
+              gsap.killTweensOf(el);
+              gsap.set(el, { opacity: 1, y: 0, x: 0, scale: 1, clearProps: 'transform' });
+            };
 
             const revealElement = (el: HTMLElement, cfg: RevealConfig, batchDelay: number, fastSettle = false) => {
               if (!pendingReveals.has(el)) return;
               pendingReveals.delete(el);
               revealObserver?.unobserve(el);
+              inFlightReveals.add(el);
 
-              const duration = fastSettle ? 0.2 : (cfg.duration ?? 0.65);
+              const duration = fastSettle ? 0.15 : (cfg.duration ?? 0.65);
               const delay = fastSettle ? 0 : ((cfg.delay ?? 0) + batchDelay);
 
               gsap.to(el, {
@@ -70,6 +80,7 @@ export function useGsapAnimations() {
                 ease: fastSettle ? 'power2.out' : 'power3.out',
                 clearProps: 'transform',
                 onComplete: () => {
+                  inFlightReveals.delete(el);
                   if (cfg.floatAfter && !fastSettle) {
                     gsap.to(el, {
                       y: -12,
@@ -140,14 +151,25 @@ export function useGsapAnimations() {
             registerReveal('#contact .lg\\:col-span-6:first-child', { x: -40, y: 0, duration: 0.8 });
             registerReveal('#contact .lg\\:col-span-6:last-child', { x: 40, y: 0, duration: 0.8, delay: 0.08 });
 
-            // Fast-scroll safety net: settle any element skipped or flung past so nothing stays invisible.
+            // Fast-scroll safety net: settle passed/skipped elements and snap off-screen tweens immediately.
             const settlePassedElements = () => {
-              if (pendingReveals.size === 0) return;
               const viewportBottom = window.innerHeight;
-              for (const [el, cfg] of Array.from(pendingReveals.entries())) {
-                const rect = el.getBoundingClientRect();
-                if (rect.top < viewportBottom) {
-                  revealElement(el, cfg, 0, true);
+              if (pendingReveals.size > 0) {
+                for (const [el, cfg] of Array.from(pendingReveals.entries())) {
+                  const rect = el.getBoundingClientRect();
+                  if (rect.bottom < 0) {
+                    snapElementVisible(el);
+                  } else if (rect.top < viewportBottom) {
+                    revealElement(el, cfg, 0, true);
+                  }
+                }
+              }
+              if (inFlightReveals.size > 0) {
+                for (const el of Array.from(inFlightReveals)) {
+                  const rect = el.getBoundingClientRect();
+                  if (rect.bottom < 0) {
+                    snapElementVisible(el);
+                  }
                 }
               }
             };
