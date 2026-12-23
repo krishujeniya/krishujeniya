@@ -186,6 +186,9 @@ export function useGsapAnimations() {
               window.addEventListener('scroll', onScrollFallback, { passive: true });
             }
             window.addEventListener('resize', settlePassedElements, { passive: true });
+            // Immediately settle any elements already inside/above the viewport when raf runs
+            // (prevents a race where early scrollend fires before registerReveal hides elements).
+            settlePassedElements();
 
             cleanupScroll = () => {
               if (scrollEndTimer) {

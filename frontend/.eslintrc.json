@@ -2,7 +2,7 @@
   "extends": "next/core-web-vitals",
   "overrides": [
     {
-      "files": ["scripts/**/*.{js,mjs}"],
+      "files": ["../scripts/**/*.{js,mjs}"],
       "env": {
         "node": true,
         "es2022": true
