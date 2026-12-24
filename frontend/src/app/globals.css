@@ -673,44 +673,36 @@
 
 @keyframes reveal-up {
   from {
-    opacity: 0;
-    translate: 0 24px;
+    translate: 0 28px;
   }
   to {
-    opacity: 1;
     translate: 0 0;
   }
 }
 
 @keyframes reveal-left {
   from {
-    opacity: 0;
     translate: -24px 0;
   }
   to {
-    opacity: 1;
     translate: 0 0;
   }
 }
 
 @keyframes reveal-right {
   from {
-    opacity: 0;
     translate: 24px 0;
   }
   to {
-    opacity: 1;
     translate: 0 0;
   }
 }
 
 @keyframes reveal-scale {
   from {
-    opacity: 0;
     scale: 0.94;
   }
   to {
-    opacity: 1;
     scale: 1;
   }
 }
@@ -750,15 +742,13 @@
     .scroll-reveal-js-ready .scroll-reveal-left,
     .scroll-reveal-js-ready .scroll-reveal-right,
     .scroll-reveal-js-ready .scroll-reveal-scale {
-      opacity: 0;
       transition:
-        opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
         translate 0.28s cubic-bezier(0.16, 1, 0.3, 1),
         scale 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .scroll-reveal-js-ready .scroll-reveal {
-      translate: 0 20px;
+      translate: 0 24px;
     }
 
     .scroll-reveal-js-ready .scroll-reveal-left {
@@ -774,7 +764,6 @@
     }
 
     .scroll-reveal-js-ready .is-revealed {
-      opacity: 1;
       translate: 0 0;
       scale: 1;
     }
