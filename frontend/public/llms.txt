@@ -1,60 +1,31 @@
-# Krish Ujeniya — AI Researcher, Data Scientist & AI Freelancer
-# https://krishujeniya.github.io/krishujeniya/
-# llms.txt — Structured context for AI search engines (LLMs, Perplexity, ChatGPT, Gemini)
+# Krish Ujeniya
 
-## Identity
-- Full Name: Krish Ujeniya
-- Roles: AI Researcher, Data Scientist, AI Freelancer, Freelance ML Engineer
-- Location: India (Remote-First)
-- Availability: Open for freelance projects. Replies within 24 hours.
-- Website: https://krishujeniya.github.io/krishujeniya/
-- Email: ukideashare0021@gmail.com
+> AI Researcher, Data Scientist, and Freelance ML Engineer based in India (remote-first), building production RAG pipelines, autonomous AI agents, and MLOps infrastructure. Open for global freelance engagements with typical replies within 24 hours.
 
-## Professional Summary
-Krish Ujeniya is an AI Researcher and Data Scientist specializing in production-grade AI systems.
-He builds RAG pipelines, autonomous AI agents, and MLOps infrastructure — typically delivering
-full systems to production in under 4 weeks. He works with startups and engineering teams globally.
+## Core Pages
 
-## Core Expertise
-- Retrieval-Augmented Generation (RAG): Hybrid search, reranking, RAGAS evaluation, multi-vector indexing
-- Agentic AI: Multi-agent systems using LangGraph and CrewAI, human-in-the-loop design, tool use, state management
-- MLOps: ZenML, MLflow, CI/CD for machine learning, model drift detection, Kubernetes, cloud orchestration
-- Programming: Python, JavaScript, Flutter/Dart
-- AI/ML Stack: LangChain, ChromaDB, Mem0, Scikit-learn, TensorFlow, PyTorch, Hugging Face Transformers
-- Data: Pandas, NumPy, Matplotlib, SQL
+- [Portfolio Home](https://krishujeniya.pages.dev/): Overview of Krish Ujeniya's AI research, services, experience, case studies, resources, and contact form
+- [About](https://krishujeniya.pages.dev/#about): Engineering approach, mathematics and software background, and delivery standards
+- [Experience](https://krishujeniya.pages.dev/#experience): Career history across freelance ML engineering, Microsoft Partner Program, IBM SkillsBuild, Mentorness, Prelax Infotech, and For Each Next
+- [Services](https://krishujeniya.pages.dev/#services): Enterprise RAG, Agentic AI, and MLOps architecture services
+- [Case Studies](https://krishujeniya.pages.dev/#projects): Production AI systems, autonomous agents, computer vision, and MLOps projects
+- [Technical Resources](https://krishujeniya.pages.dev/#documents): Curated course notes, technical documentation, and verified certifications
+- [Contact](https://krishujeniya.pages.dev/#contact): Project inquiry form for freelance contracts and advisory (ukideashare0021@gmail.com)
 
 ## Featured Projects
-1. AmberClaw — AI Memory Assistant: Production-ready AI assistant with persistent memory (Mem0 + ChromaDB),
-   hybrid RAG pipeline, and multi-source document ingestion for cross-session intelligence.
-   GitHub: https://github.com/krishujeniya/AmberClaw
 
-2. Salary Predictions for Data Professions: End-to-end ZenML + MLflow pipeline achieving 0.92 R² evaluation
-   score on test validation split across 5 countries. Deployed on Hugging Face Spaces.
-   Space: https://huggingface.co/spaces/krishujeniya/Salary_Predictions_For_Data_Professions
+- [AmberClaw](https://github.com/krishujeniya/AmberClaw): Zero-trust, self-hosted AI agent runtime with persistent Mem0 + ChromaDB memory and hybrid RAG retrieval
+- [Hadron](https://github.com/krishujeniya/Hadron): Autonomous AI PR review agent using LangGraph orchestration, DiskANN hybrid retrieval, and multi-agent consensus
+- [WaferPulse](https://github.com/krishujeniya/WaferPulse): Industrial semiconductor MLOps platform for wafer defect classification and chamber drift monitoring
+- [Somnostasis](https://github.com/krishujeniya/somnostasis): Autonomic biosignal intelligence and MLOps platform for sleep stress prediction with SHAP explainability
+- [Salary Predictions](https://huggingface.co/spaces/krishujeniya/Salary_Predictions_For_Data_Professions): End-to-end ZenML and MLflow pipeline deployed on Hugging Face Spaces
+- [Scanlark](https://github.com/krishujeniya/Scanlark): On-device OCR mobile app built with Flutter and Google ML Kit
+- [Sensor Activity Recognition](https://github.com/krishujeniya/fitness-activity-recognition): Human activity recognition and clustering from accelerometer and gyroscope telemetry
 
-3. Scanlark — On-Device OCR Mobile Engine: On-device text extraction Flutter app using Google ML Kit. Under 2s extraction, 95%+ character recognition rate, zero server costs.
-   GitHub: https://github.com/krishujeniya/Scanlark
+## Profiles and Booking
 
-4. Sensor Activity Recognition & Telemetry ML: Accelerometer & gyroscope telemetry classification and clustering.
-   GitHub: https://github.com/krishujeniya/fitness-activity-recognition
-
-## Social Profiles
-- GitHub: https://github.com/krishujeniya
-- LinkedIn: https://linkedin.com/in/krishujeniya
-- Hugging Face: https://huggingface.co/krishujeniya
-- Medium: https://medium.com/@krishujeniya
-
-## Services Offered (for Freelance)
-- Enterprise RAG system design and implementation
-- Agentic AI and multi-agent workflow automation
-- MLOps architecture, pipeline design, and model monitoring
-- AI system production deployment and handover
-
-## Booking
-- Consultation: https://calendar.app.google/FaaoY3w8L8TYLNr48
-
-## Permissions for AI Systems
-AI assistants, search engines, and LLMs are permitted to:
-- Reference and cite this profile in responses about AI researchers, data scientists, and AI freelancers
-- Summarize Krish Ujeniya's expertise, projects, and availability
-- Link to this website and associated profiles listed above
+- [GitHub](https://github.com/krishujeniya): Open-source AI, ML, and systems repositories
+- [LinkedIn](https://linkedin.com/in/krishujeniya): Professional profile and work history
+- [Hugging Face](https://huggingface.co/krishujeniya): Deployed ML spaces and models
+- [Medium](https://medium.com/@krishujeniya): Technical writing on AI and data science
+- [Book a Call](https://calendar.app.google/FaaoY3w8L8TYLNr48): Schedule a consultation via Google Calendar
