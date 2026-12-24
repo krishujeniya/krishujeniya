@@ -161,7 +161,6 @@ export default function Portfolio() {
     const projectsTrackRef = useRef<HTMLDivElement | null>(null);
     const openerRef = useRef<HTMLElement | null>(null);
 
-    const isNameVisible = heroPhase === 'name' || heroPhase === 'buttons' || heroPhase === 'all';
     const isButtonsVisible = heroPhase === 'buttons' || heroPhase === 'all';
     const isAllVisible = heroPhase === 'all';
 
@@ -396,7 +395,7 @@ export default function Portfolio() {
                     </div>
                     <div className="max-w-[1440px] mx-auto w-full relative z-10 flex flex-col items-center text-center -translate-y-4 sm:-translate-y-6 md:-translate-y-8">
                         <div className="flex flex-col items-center text-center">
-                            <div className={`hero-name text-lg sm:text-2xl font-black tracking-tighter mb-6 sm:mb-8 transition-[transform,opacity] duration-300 ease-out ${isNameVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : '-translate-y-4 opacity-0 pointer-events-none'}`}>
+                            <div className="hero-name text-lg sm:text-2xl font-black tracking-tighter mb-6 sm:mb-8 opacity-100">
                                 KRISH <span className="text-[#A1A1A1]">UJENIYA</span>
                             </div>
 

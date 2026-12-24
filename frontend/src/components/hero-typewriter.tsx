@@ -93,7 +93,7 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
         line1Accum += line1Prefix[idx];
         setTypedLine1(line1Accum);
         idx++;
-        timeoutId = setTimeout(typePrefix, 40);
+        timeoutId = setTimeout(typePrefix, 26);
       } else {
         idx = 0;
         typeAi();
@@ -106,12 +106,12 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
         line1Accum += line1Ai[idx];
         setTypedLine1(line1Accum);
         idx++;
-        timeoutId = setTimeout(typeAi, 55);
+        timeoutId = setTimeout(typeAi, 36);
       } else {
         timeoutId = setTimeout(() => {
           idx = 0;
           typeSuffix();
-        }, 320);
+        }, 120);
       }
     };
 
@@ -121,13 +121,13 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
         line1Accum += line1Suffix[idx];
         setTypedLine1(line1Accum);
         idx++;
-        timeoutId = setTimeout(typeSuffix, 35);
+        timeoutId = setTimeout(typeSuffix, 22);
       } else {
         setActiveCursor('line2');
         timeoutId = setTimeout(() => {
           idx = 0;
           typeLine2();
-        }, 140);
+        }, 80);
       }
     };
 
@@ -137,7 +137,7 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
         line2Accum += line2Full[idx];
         setTypedLine2(line2Accum);
         idx++;
-        timeoutId = setTimeout(typeLine2, 30);
+        timeoutId = setTimeout(typeLine2, 20);
       } else {
         timeoutId = setTimeout(() => {
           if (!isMounted || isCompleted) return;
@@ -149,13 +149,13 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
             timeoutId = setTimeout(() => {
               if (!isMounted || isCompleted) return;
               completeHero();
-            }, 260);
-          }, 260);
-        }, 140);
+            }, 120);
+          }, 100);
+        }, 80);
       }
     };
 
-    timeoutId = setTimeout(typePrefix, 60);
+    timeoutId = setTimeout(typePrefix, 30);
 
     return () => {
       isMounted = false;
@@ -167,20 +167,32 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
   return (
     <h1 className="text-[clamp(2.75rem,7.5vw,6.5rem)] sm:text-[7vw] md:text-[6.5vw] lg:text-[6vw] font-black tracking-tighter leading-[0.98] sm:leading-[1.0] uppercase break-words overflow-visible">
       <span className="sr-only">I Build AI Systems That Actually Ship.</span>
-      <span aria-hidden="true" className="text-white block min-h-[1.1em]">
-        {typedLine1}
-        {activeCursor === 'line1' && (
-          <span className="inline-block w-[3px] h-[0.75em] bg-white ml-1.5 align-middle animate-pulse" />
-        )}
+      {/* Reserve final text box dimensions from frame 0 to eliminate CLS during typing */}
+      <span aria-hidden="true" className="grid text-white">
+        <span className="col-start-1 row-start-1 invisible select-none pointer-events-none">
+          I Build AI Systems
+        </span>
+        <span className="col-start-1 row-start-1">
+          {typedLine1}
+          {activeCursor === 'line1' && (
+            <span className="inline-block relative w-0 h-[0.75em] align-middle overflow-visible">
+              <span className="absolute left-1.5 top-0 w-[3px] h-full bg-white animate-pulse" />
+            </span>
+          )}
+        </span>
       </span>
-      <span
-        aria-hidden="true"
-        className="text-[#A1A1A1] transition-colors duration-200 hover:text-white block mt-2 sm:mt-3 min-h-[1.1em]"
-      >
-        {typedLine2}
-        {activeCursor === 'line2' && (
-          <span className="inline-block w-[3px] h-[0.75em] bg-[#A1A1A1] ml-1.5 align-middle animate-pulse" />
-        )}
+      <span aria-hidden="true" className="grid text-[#A1A1A1] transition-colors duration-200 hover:text-white mt-2 sm:mt-3">
+        <span className="col-start-1 row-start-1 invisible select-none pointer-events-none">
+          That Actually Ship.
+        </span>
+        <span className="col-start-1 row-start-1">
+          {typedLine2}
+          {activeCursor === 'line2' && (
+            <span className="inline-block relative w-0 h-[0.75em] align-middle overflow-visible">
+              <span className="absolute left-1.5 top-0 w-[3px] h-full bg-[#A1A1A1] animate-pulse" />
+            </span>
+          )}
+        </span>
       </span>
     </h1>
   );
