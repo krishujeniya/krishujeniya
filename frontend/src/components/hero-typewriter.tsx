@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 
 export type HeroPhase = 'typing' | 'name' | 'buttons' | 'all';
 
@@ -8,17 +8,66 @@ interface HeroTypewriterProps {
   onPhaseChange: (phase: HeroPhase) => void;
 }
 
+const LINE_1 = 'I Build AI Systems';
+const LINE_2 = 'That Actually Ship.';
+
+function renderWords(
+  text: string,
+  startIndex: number,
+  refs: MutableRefObject<(HTMLSpanElement | null)[]>,
+) {
+  const words = text.split(' ');
+  let cursor = startIndex;
+
+  return words.map((word, wordIdx) => {
+    const wordStart = cursor;
+    cursor += word.length + (wordIdx < words.length - 1 ? 1 : 0);
+
+    return (
+      <span key={`${startIndex}-${wordIdx}`}>
+        <span className="inline-block whitespace-nowrap">
+          {Array.from(word).map((ch, charIdx) => {
+            const index = wordStart + charIdx;
+            return (
+              <span
+                key={index}
+                ref={(el) => {
+                  refs.current[index] = el;
+                }}
+                className="tw-char"
+              >
+                {ch}
+              </span>
+            );
+          })}
+        </span>
+        {wordIdx < words.length - 1 && (
+          <span
+            ref={(el) => {
+              refs.current[wordStart + word.length] = el;
+            }}
+            className="tw-char"
+          >
+            {' '}
+          </span>
+        )}
+      </span>
+    );
+  });
+}
+
 export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
-  const [typedLine1, setTypedLine1] = useState('');
-  const [typedLine2, setTypedLine2] = useState('');
-  const [activeCursor, setActiveCursor] = useState<'line1' | 'line2' | null>('line1');
+  const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
     const isReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isAutomated =
-      typeof navigator !== 'undefined' && Boolean((navigator as any).webdriver);
+      typeof navigator !== 'undefined' && Boolean((navigator as { webdriver?: boolean }).webdriver);
+
+    const totalLine1 = LINE_1.length;
+    const totalChars = LINE_1.length + LINE_2.length;
 
     const triggerHomeReady = () => {
       if (typeof document !== 'undefined') {
@@ -29,9 +78,26 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
       }
     };
 
+    let activeCursorIdx = -1;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     let isMounted = true;
     let isCompleted = false;
+
+    const setCursorAt = (idx: number) => {
+      if (activeCursorIdx >= 0) {
+        charRefs.current[activeCursorIdx]?.classList.remove('tw-cursor');
+      }
+      activeCursorIdx = idx;
+      if (idx >= 0) {
+        charRefs.current[idx]?.classList.add('tw-cursor');
+      }
+    };
+
+    const revealChar = (idx: number) => {
+      const el = charRefs.current[idx];
+      if (el) el.style.opacity = '1';
+      setCursorAt(idx);
+    };
 
     const completeHero = () => {
       if (isCompleted || !isMounted) return;
@@ -40,9 +106,11 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
         clearTimeout(timeoutId);
         timeoutId = null;
       }
-      setTypedLine1('I Build AI Systems');
-      setTypedLine2('That Actually Ship.');
-      setActiveCursor(null);
+      for (let i = 0; i < totalChars; i++) {
+        const el = charRefs.current[i];
+        if (el) el.style.opacity = '1';
+      }
+      setCursorAt(-1);
       onPhaseChange('all');
       triggerHomeReady();
       window.removeEventListener('scroll', onEarlyScroll);
@@ -59,7 +127,7 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
       typeof performance !== 'undefined' ? performance.getEntriesByType('navigation') : [];
     const isReload =
       (navEntries.length > 0 && (navEntries[0] as PerformanceNavigationTiming).type === 'reload') ||
-      (typeof performance !== 'undefined' && (performance as any).navigation?.type === 1);
+      (typeof performance !== 'undefined' && (performance as { navigation?: { type?: number } }).navigation?.type === 1);
 
     if (
       isReduced ||
@@ -78,70 +146,35 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
       };
     }
 
-    const line1Prefix = 'I Build ';
-    const line1Ai = 'AI';
-    const line1Suffix = ' Systems';
-    const line2Full = 'That Actually Ship.';
-
+    // Typing cadence matches original phrase pauses with zero React re-renders and zero layout shifts.
+    const aiStart = 'I Build '.length;
+    const aiEnd = aiStart + 'AI'.length;
     let idx = 0;
-    let line1Accum = '';
-    let line2Accum = '';
 
-    const typePrefix = () => {
+    const step = () => {
       if (!isMounted || isCompleted) return;
-      if (idx < line1Prefix.length) {
-        line1Accum += line1Prefix[idx];
-        setTypedLine1(line1Accum);
+      if (idx < totalChars) {
+        revealChar(idx);
         idx++;
-        timeoutId = setTimeout(typePrefix, 26);
-      } else {
-        idx = 0;
-        typeAi();
-      }
-    };
 
-    const typeAi = () => {
-      if (!isMounted || isCompleted) return;
-      if (idx < line1Ai.length) {
-        line1Accum += line1Ai[idx];
-        setTypedLine1(line1Accum);
-        idx++;
-        timeoutId = setTimeout(typeAi, 36);
-      } else {
-        timeoutId = setTimeout(() => {
-          idx = 0;
-          typeSuffix();
-        }, 120);
-      }
-    };
+        let delay = 20;
+        if (idx === aiEnd) {
+          delay = 120;
+        } else if (idx === totalLine1) {
+          delay = 80;
+        } else if (idx < aiStart) {
+          delay = 26;
+        } else if (idx < aiEnd) {
+          delay = 36;
+        } else if (idx < totalLine1) {
+          delay = 22;
+        }
 
-    const typeSuffix = () => {
-      if (!isMounted || isCompleted) return;
-      if (idx < line1Suffix.length) {
-        line1Accum += line1Suffix[idx];
-        setTypedLine1(line1Accum);
-        idx++;
-        timeoutId = setTimeout(typeSuffix, 22);
-      } else {
-        setActiveCursor('line2');
-        timeoutId = setTimeout(() => {
-          idx = 0;
-          typeLine2();
-        }, 80);
-      }
-    };
-
-    const typeLine2 = () => {
-      if (!isMounted || isCompleted) return;
-      if (idx < line2Full.length) {
-        line2Accum += line2Full[idx];
-        setTypedLine2(line2Accum);
-        idx++;
-        timeoutId = setTimeout(typeLine2, 20);
+        timeoutId = setTimeout(step, delay);
       } else {
         timeoutId = setTimeout(() => {
           if (!isMounted || isCompleted) return;
-          setActiveCursor(null);
+          setCursorAt(-1);
           onPhaseChange('name');
           timeoutId = setTimeout(() => {
             if (!isMounted || isCompleted) return;
@@ -155,11 +188,12 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
       }
     };
 
-    timeoutId = setTimeout(typePrefix, 30);
+    timeoutId = setTimeout(step, 30);
 
     return () => {
       isMounted = false;
       if (timeoutId) clearTimeout(timeoutId);
+      setCursorAt(-1);
       window.removeEventListener('scroll', onEarlyScroll);
     };
   }, [onPhaseChange]);
@@ -167,32 +201,11 @@ export function HeroTypewriter({ onPhaseChange }: HeroTypewriterProps) {
   return (
     <h1 className="text-[clamp(2.75rem,7.5vw,6.5rem)] sm:text-[7vw] md:text-[6.5vw] lg:text-[6vw] font-black tracking-tighter leading-[0.98] sm:leading-[1.0] uppercase break-words overflow-visible">
       <span className="sr-only">I Build AI Systems That Actually Ship.</span>
-      {/* Reserve final text box dimensions from frame 0 to eliminate CLS during typing */}
-      <span aria-hidden="true" className="grid text-white">
-        <span className="col-start-1 row-start-1 invisible select-none pointer-events-none">
-          I Build AI Systems
-        </span>
-        <span className="col-start-1 row-start-1">
-          {typedLine1}
-          {activeCursor === 'line1' && (
-            <span className="inline-block relative w-0 h-[0.75em] align-middle overflow-visible">
-              <span className="absolute left-1.5 top-0 w-[3px] h-full bg-white animate-pulse" />
-            </span>
-          )}
-        </span>
+      <span aria-hidden="true" className="block text-white">
+        {renderWords(LINE_1, 0, charRefs)}
       </span>
-      <span aria-hidden="true" className="grid text-[#A1A1A1] transition-colors duration-200 hover:text-white mt-2 sm:mt-3">
-        <span className="col-start-1 row-start-1 invisible select-none pointer-events-none">
-          That Actually Ship.
-        </span>
-        <span className="col-start-1 row-start-1">
-          {typedLine2}
-          {activeCursor === 'line2' && (
-            <span className="inline-block relative w-0 h-[0.75em] align-middle overflow-visible">
-              <span className="absolute left-1.5 top-0 w-[3px] h-full bg-[#A1A1A1] animate-pulse" />
-            </span>
-          )}
-        </span>
+      <span aria-hidden="true" className="block text-[#A1A1A1] transition-colors duration-200 hover:text-white mt-2 sm:mt-3">
+        {renderWords(LINE_2, LINE_1.length, charRefs)}
       </span>
     </h1>
   );

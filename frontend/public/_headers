@@ -4,17 +4,15 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://krishujeniya.pages.dev https://krishujeniya.krishujeniya.workers.dev https://*.workers.dev https://raw.githubusercontent.com https://github.com; form-action 'self' https://krishujeniya.krishujeniya.workers.dev; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests;
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https: blob:; connect-src 'self' https://krishujeniya.pages.dev https://krishujeniya.krishujeniya.workers.dev https://*.workers.dev https://raw.githubusercontent.com https://github.com; form-action 'self' https://krishujeniya.krishujeniya.workers.dev; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests;
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   X-Permitted-Cross-Domain-Policies: none
 
 /
-  Link: <https://fonts.googleapis.com>; rel="preconnect", <https://fonts.gstatic.com>; rel="preconnect"; crossorigin
   Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=86400
 
 /krishujeniya/
-  Link: <https://fonts.googleapis.com>; rel="preconnect", <https://fonts.gstatic.com>; rel="preconnect"; crossorigin
   Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=86400
 
 /404.html
@@ -36,13 +34,25 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /images/*
-  Cache-Control: public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400
+  Cache-Control: public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400
 
 /krishujeniya/images/*
-  Cache-Control: public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400
+  Cache-Control: public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400
 
 /favicon.ico
-  Cache-Control: public, max-age=604800, s-maxage=2592000
+  Cache-Control: public, max-age=2592000, s-maxage=31536000
+
+/krishujeniya/favicon.ico
+  Cache-Control: public, max-age=2592000, s-maxage=31536000
+
+/site.webmanifest
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
+/krishujeniya/site.webmanifest
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
+/llms.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
 
 /robots.txt
   Cache-Control: public, max-age=3600, s-maxage=86400

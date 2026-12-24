@@ -1,9 +1,15 @@
-/* eslint-disable @next/next/no-page-custom-font, @next/next/google-font-preconnect -- App Router root layout loads these fonts globally. */
 import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import { cn } from '@/lib/utils';
 import { ThemeProvider } from '@/components/theme-provider';
 import { DynamicCustomCursor as CustomCursor, DynamicChatBot as ChatBot } from '@/components/client-dynamic';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
 
 const isCloudflare = process.env.BASE_PATH === '';
 const siteBaseUrl = isCloudflare ? 'https://krishujeniya.pages.dev' : 'https://krishujeniya.github.io';
@@ -91,7 +97,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="en" suppressHydrationWarning className={cn('dark', inter.variable)}>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -100,8 +106,8 @@ export default function RootLayout({
         />
         <noscript>
           <meta http-equiv="refresh" content="0; url=https://krishujeniya.pages.dev/" />
+          <style>{'.tw-char{opacity:1!important}.tw-cursor::after{display:none!important}'}</style>
         </noscript>
-        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://krishujeniya.pages.dev https://krishujeniya.krishujeniya.workers.dev https://*.workers.dev https://raw.githubusercontent.com https://github.com; form-action 'self' https://krishujeniya.krishujeniya.workers.dev; base-uri 'self'; object-src 'none'; upgrade-insecure-requests;" />
         <meta http-equiv="X-Content-Type-Options" content="nosniff" />
         <meta name="referrer" content="strict-origin-when-cross-origin" />
         <script
@@ -109,9 +115,6 @@ export default function RootLayout({
             __html: "if(window.top!==window.self){try{window.top.location=window.self.location;}catch(e){}}",
           }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

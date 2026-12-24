@@ -10,7 +10,6 @@
 
   :root,
   .dark {
-    --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --background: 0 0% 0%;
     --foreground: 0 0% 100%;
     --card: 0 0% 3%;
@@ -813,4 +812,42 @@
 .group:hover .project-desc-reveal,
 .group:focus-within .project-desc-reveal {
   opacity: 1;
+}
+
+/* ============================================
+   HERO TYPEWRITER — ZERO-CLS OPACITY REVEAL
+   ============================================ */
+
+.tw-char {
+  opacity: 0;
+}
+
+.tw-cursor {
+  position: relative;
+}
+
+.tw-cursor::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 0.12em;
+  width: 3px;
+  height: 0.75em;
+  background-color: currentColor;
+  animation: tw-blink 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes tw-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-char {
+    opacity: 1;
+  }
+
+  .tw-cursor::after {
+    display: none;
+  }
 }
