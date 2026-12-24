@@ -24,10 +24,7 @@ export const CustomCursor = () => {
         const ring = ringRef.current;
         const dot = dotRef.current;
 
-        // Keep ring and dot centered on pointer coordinates when using quickSetter
-        gsap.set([ring, dot], { xPercent: -50, yPercent: -50 });
-
-        // quickSetter for high-freq perf
+        // Defer xPercent/yPercent gsap.set until first pointer move to avoid initial forced reflow.
         const setRingX = gsap.quickSetter(ring, 'x', 'px');
         const setRingY = gsap.quickSetter(ring, 'y', 'px');
         const setDotX = gsap.quickSetter(dot, 'x', 'px');
@@ -82,8 +79,9 @@ export const CustomCursor = () => {
             setDotX(e.clientX);
             setDotY(e.clientY);
 
-            // First contact or recovery: snap ring immediately to cursor to prevent flying from (-100, -100)
+            // First contact or recovery: center and snap ring immediately to avoid flying from (-100, -100)
             if (isFirstMove) {
+                gsap.set([ring, dot], { xPercent: -50, yPercent: -50 });
                 ringX = e.clientX;
                 ringY = e.clientY;
                 setRingX(e.clientX);

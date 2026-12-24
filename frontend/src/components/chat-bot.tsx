@@ -250,12 +250,13 @@ export const ChatBot = () => {
         };
     }, [chatOpen]);
 
-    // Animate chat window open/close
+    // Animate chat window open/close (skip mount-time gsap.set; initial inline style hides window/close icon)
     useEffect(() => {
         const win = windowRef.current;
         if (!win) return;
         const wasOpen = previousChatOpenRef.current;
         previousChatOpenRef.current = chatOpen;
+        if (!wasOpen && !chatOpen) return;
         gsap.killTweensOf(win);
 
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(typeof navigator !== 'undefined' && navigator.webdriver);
@@ -276,16 +277,19 @@ export const ChatBot = () => {
                 opacity: 0, scale: 0.85, y: 20, duration: 0.25, ease: 'power2.in',
                 onComplete: () => gsap.set(win, { display: 'none' }),
             });
-        } else {
-            gsap.set(win, { display: 'none', opacity: 0, scale: 0.85, y: 20 });
         }
     }, [chatOpen]);
 
-    // Toggle button icon swap
+    // Toggle button icon swap (skip initial closed state; JSX renders open icon visible and close hidden)
+    const iconInitializedRef = useRef(false);
     useEffect(() => {
         const close = closeIconRef.current;
         const open = openIconRef.current;
         if (!close || !open) return;
+        if (!iconInitializedRef.current) {
+            iconInitializedRef.current = true;
+            if (!chatOpen) return;
+        }
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(typeof navigator !== 'undefined' && navigator.webdriver);
         if (chatOpen) {
             gsap.set(open, { display: 'none' });

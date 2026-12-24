@@ -101,9 +101,7 @@ export function useGsapAnimations() {
           return;
         }
 
-        gsap.set(groundedLetters, { opacity: 1, yPercent: 0, y: 0 });
-        gsap.set(floatingLetters, { opacity: 1, yPercent: 0, rotate: 0 });
-
+        // Letters default to opacity: 1 and transform: none in CSS; avoid mount-time gsap.set forced reflow.
         let activeTimeline: gsap.core.Timeline | null = null;
         let idleTweens: gsap.core.Tween[] = [];
         let isLifted = false;
