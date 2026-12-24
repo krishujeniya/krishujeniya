@@ -1105,11 +1105,11 @@ export default function Portfolio() {
                                             </div>
 
                                             {/* Group 2: Project Info */}
-                                            <div className="flex flex-col gap-4">
-                                                <label id="form-services-label" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
+                                            <fieldset className="border-0 p-0 m-0 min-w-0">
+                                                <legend className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999] mb-4">
                                                     Service Interested In <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
-                                                </label>
-                                                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="form-services-label">
+                                                </legend>
+                                                <div className="flex flex-wrap gap-2">
                                                     {["Enterprise RAG", "Agentic AI", "MLOps Architecture", "ML Consulting", "Not Sure Yet"].map(service => (
                                                         <button
                                                             key={service}
@@ -1139,13 +1139,13 @@ export default function Portfolio() {
                                                         </div>
                                                     </div>
                                                 </noscript>
-                                            </div>
+                                            </fieldset>
 
-                                            <div className="flex flex-col gap-4">
-                                                <label id="form-stages-label" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">
+                                            <fieldset className="border-0 p-0 m-0 min-w-0">
+                                                <legend className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999] mb-4">
                                                     Project Stage <span className="text-[#525252] font-normal lowercase tracking-normal">(optional)</span>
-                                                </label>
-                                                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="form-stages-label">
+                                                </legend>
+                                                <div className="flex flex-wrap gap-2">
                                                     {["Greenfield Build", "Improve Existing System", "Proof of Concept", "Just Exploring"].map(stage => (
                                                         <button
                                                             key={stage}
@@ -1175,7 +1175,7 @@ export default function Portfolio() {
                                                         </div>
                                                     </div>
                                                 </noscript>
-                                            </div>
+                                            </fieldset>
 
                                             <div className="flex flex-col gap-3">
                                                 <label htmlFor="form-tech-stack" className="text-[10px] font-black uppercase tracking-[0.2em] text-[#999999]">

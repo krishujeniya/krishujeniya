@@ -418,7 +418,10 @@ export const ChatBot = () => {
                 <div className="chatbot-input-area">
                     <input
                         ref={inputRef}
+                        id="chatbot-message-input"
+                        name="message"
                         type="text"
+                        autoComplete="off"
                         maxLength={500}
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
