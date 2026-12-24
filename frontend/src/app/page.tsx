@@ -391,7 +391,7 @@ export default function Portfolio() {
             <main id="main-content" tabIndex={-1} className="flex flex-col">
                 <section id="home" className="relative min-h-screen flex flex-col justify-center items-center px-6 md:px-12 py-12 overflow-hidden">
                     <div className={`transition-opacity duration-300 ${isAllVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
-                        <AntigravityCanvas />
+                        <AntigravityCanvas active={isAllVisible} />
                     </div>
                     <div className="max-w-[1440px] mx-auto w-full relative z-10 flex flex-col items-center text-center -translate-y-4 sm:-translate-y-6 md:-translate-y-8">
                         <div className="flex flex-col items-center text-center">
@@ -441,7 +441,7 @@ export default function Portfolio() {
                                         src={portfolioData.profile.photo.webp}
                                         alt="Krish Ujeniya – AI Researcher, Data Scientist & AI Freelancer based in India"
                                         fill
-                                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 384px, 384px"
+                                        sizes="(max-width: 432px) calc(100vw - 48px), 384px"
                                         className="object-cover"
                                     />
                                 </div>

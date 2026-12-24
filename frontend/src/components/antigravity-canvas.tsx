@@ -7,14 +7,16 @@ import { AntigravityConfig } from '@/lib/motion/motion-config';
 interface AntigravityCanvasProps {
   className?: string;
   config?: Partial<AntigravityConfig>;
+  active?: boolean;
 }
 
-export function AntigravityCanvas({ className = '', config }: AntigravityCanvasProps) {
+export function AntigravityCanvas({ className = '', config, active = true }: AntigravityCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<AntigravityEngine | null>(null);
 
   useEffect(() => {
+    if (!active) return;
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
@@ -202,7 +204,7 @@ export function AntigravityCanvas({ className = '', config }: AntigravityCanvasP
       startupObserver?.disconnect();
       cleanupActiveListeners?.();
     };
-  }, [config]);
+  }, [config, active]);
 
   return (
     <div
