@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import type gsap from 'gsap';
 
 const REVEAL_SELECTOR = '.scroll-reveal, .scroll-reveal-left, .scroll-reveal-right, .scroll-reveal-scale';
 
