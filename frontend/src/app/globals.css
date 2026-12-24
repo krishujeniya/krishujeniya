@@ -234,6 +234,7 @@
 }
 
 #contact label,
+#contact legend,
 #contact .text-\[\#999999\] {
   color: #707070 !important;
 }
@@ -246,6 +247,7 @@
   color: #707070 !important;
 }
 
+#contact fieldset button[aria-pressed="false"],
 #contact [role="group"] button[aria-pressed="false"] {
   color: #6b6b6b !important;
 }
