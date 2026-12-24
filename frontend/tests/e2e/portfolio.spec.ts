@@ -366,11 +366,13 @@ test.describe('normal motion suite', () => {
     // Dispatch scrollend to mirror browser rest after momentum fling
     await page.evaluate(() => window.dispatchEvent(new Event('scrollend')));
 
-    // Verify contact section and all passed/visible cards settle at opacity 1 without getting stuck
+    // Verify contact section and all passed/visible cards (including off-screen carousel items) stay at opacity 1
     await expect(page.locator('#contact')).toBeVisible();
     await expect.poll(async () => {
       return page.evaluate(() => {
-        const els = document.querySelectorAll('#projects [role="button"], #documents .document-card, #services .grid > div');
+        const els = document.querySelectorAll(
+          '#projects [role="button"], #documents .document-card, #services .grid > div, #experience .space-y-12 > div, #testimonials .grid > div'
+        );
         return Array.from(els)
           .filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.99)
           .map((el) => `${el.closest('section')?.id || 'unknown'}:${getComputedStyle(el).opacity}`);

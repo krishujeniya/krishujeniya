@@ -5,6 +5,7 @@ import { useGsapAnimations } from '@/hooks/useGsapAnimations';
 import Image from 'next/image';
 import { AntigravityCanvas } from '@/components/client-dynamic';
 import { HeroTypewriter, type HeroPhase } from '@/components/hero-typewriter';
+import { PortfolioNav } from '@/components/portfolio-nav';
 import docsManifest from '../../public/docs-manifest.json';
 
 import { portfolioData } from '@/data/portfolio';
@@ -15,11 +16,9 @@ import {
     TrendingUp,
     File,
     Quote,
-    Mail,
     Sparkles,
     ChevronLeft,
     ChevronRight,
-    ChevronDown,
     ChevronUp,
     X,
     ArrowUp,
@@ -144,8 +143,6 @@ const getBaseUrlPath = (): string => {
 
 export default function Portfolio() {
     useGsapAnimations();
-    const [activeSection, setActiveSection] = useState('home');
-    const [scrolled, setScrolled] = useState(false);
     const [selectedProject, setSelectedProject] = useState<typeof portfolioData.projects[0] | null>(null);
     const [expandedFolder, setExpandedFolder] = useState<number | null>(null);
     const [isSent, setIsSent] = useState(false);
@@ -163,9 +160,6 @@ export default function Portfolio() {
     }, []);
     const projectsTrackRef = useRef<HTMLDivElement | null>(null);
     const openerRef = useRef<HTMLElement | null>(null);
-    const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-    const mobileNavRef = useRef<HTMLDivElement | null>(null);
-    const mobileNavToggleRef = useRef<HTMLButtonElement | null>(null);
 
     const isNameVisible = heroPhase === 'name' || heroPhase === 'buttons' || heroPhase === 'all';
     const isButtonsVisible = heroPhase === 'buttons' || heroPhase === 'all';
@@ -299,98 +293,9 @@ export default function Portfolio() {
         const SECTIONS = ['home', 'about', 'experience', 'services', 'projects', 'documents', 'testimonials', 'contact'];
         const isReducedMotion = () =>
             typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        // Track active section off the synchronous scroll path using IntersectionObserver
-        // plus a scrollend/idle fallback (zero layout reads during active fast scroll).
-        const visibleSections = new Map<string, number>();
-        let sectionObserver: IntersectionObserver | null = null;
-        let activeSettleTimer: ReturnType<typeof setTimeout> | null = null;
-
-        const computeActiveFromLayout = () => {
-            if (window.scrollY < 100) {
-                setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
-                return;
-            }
-            const threshold = window.innerHeight * 0.35;
-            let activeId = 'home';
-            for (const id of SECTIONS) {
-                const el = document.getElementById(id);
-                if (!el) continue;
-                if (el.getBoundingClientRect().top <= threshold) {
-                    activeId = id;
-                }
-            }
-            setActiveSection((prev) => (prev === activeId ? prev : activeId));
+        const notifySection = (sectionId: string) => {
+            window.dispatchEvent(new CustomEvent('portfolio-section-change', { detail: sectionId }));
         };
-
-        const updateActiveFromVisible = () => {
-            if (window.scrollY < 100) {
-                setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
-                return;
-            }
-            for (let i = SECTIONS.length - 1; i >= 0; i--) {
-                const id = SECTIONS[i];
-                if (visibleSections.has(id)) {
-                    setActiveSection((prev) => (prev === id ? prev : id));
-                    return;
-                }
-            }
-        };
-
-        if (typeof IntersectionObserver !== 'undefined') {
-            sectionObserver = new IntersectionObserver(
-                (entries) => {
-                    for (const entry of entries) {
-                        const id = entry.target.id;
-                        if (entry.isIntersecting) {
-                            visibleSections.set(id, entry.intersectionRatio);
-                        } else {
-                            visibleSections.delete(id);
-                        }
-                    }
-                    updateActiveFromVisible();
-                },
-                { rootMargin: '-25% 0px -65% 0px', threshold: 0 }
-            );
-
-            for (const id of SECTIONS) {
-                const el = document.getElementById(id);
-                if (el) sectionObserver.observe(el);
-            }
-        }
-
-        const onScrollEnd = () => {
-            if (activeSettleTimer) {
-                clearTimeout(activeSettleTimer);
-                activeSettleTimer = null;
-            }
-            computeActiveFromLayout();
-        };
-
-        // Gate setScrolled with a ref + rAF so React only re-renders when crossing scrollY = 50.
-        let scrolledState = window.scrollY > 50;
-        let scrollRaf: number | null = null;
-        setScrolled(scrolledState);
-
-        const handleScroll = () => {
-            if (activeSettleTimer) clearTimeout(activeSettleTimer);
-            activeSettleTimer = setTimeout(onScrollEnd, 100);
-            if (scrollRaf !== null) return;
-            scrollRaf = requestAnimationFrame(() => {
-                scrollRaf = null;
-                const nextScrolled = window.scrollY > 50;
-                if (nextScrolled !== scrolledState) {
-                    scrolledState = nextScrolled;
-                    setScrolled(nextScrolled);
-                }
-                if (window.scrollY < 100) {
-                    setActiveSection((prev) => (prev === 'home' ? prev : 'home'));
-                }
-            });
-        };
-
-        const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
-        computeActiveFromLayout();
 
         // Enforce base URL reset on reload across all deployment platforms
         if (typeof window !== 'undefined') {
@@ -409,24 +314,19 @@ export default function Portfolio() {
                 }
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
                 setSelectedProject(null);
-                setActiveSection('home');
+                notifySection('home');
             } else if (window.location.hash === '#home' || window.location.hash === '#') {
                 window.history.replaceState(null, '', basePath);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
                 setSelectedProject(null);
-                setActiveSection('home');
+                notifySection('home');
             } else if (window.location.hash.startsWith('#project-')) {
-                // Check for direct project deep-link on initial load
                 const initialSlug = window.location.hash.replace('#project-', '');
                 const matched = portfolioData.projects.find(p => p.slug === initialSlug);
                 if (matched) setSelectedProject(matched);
             }
         }
 
-        window.addEventListener('scroll', handleScroll, { passive: true });
-        if (supportsScrollEnd) {
-            window.addEventListener('scrollend', onScrollEnd, { passive: true });
-        }
         const handlePopState = () => {
             const hash = window.location.hash;
             const basePath = getBaseUrlPath();
@@ -435,7 +335,7 @@ export default function Portfolio() {
             if (hash === '#home' || hash === '#') {
                 window.history.replaceState(null, '', basePath);
                 document.getElementById('home')?.scrollIntoView({ behavior });
-                setActiveSection('home');
+                notifySection('home');
                 setSelectedProject(null);
                 return;
             }
@@ -453,55 +353,17 @@ export default function Portfolio() {
             const requestedSection = hash.slice(1) || 'home';
             const sectionId = SECTIONS.includes(requestedSection) ? requestedSection : 'home';
             document.getElementById(sectionId)?.scrollIntoView({ behavior });
-            setActiveSection(sectionId);
+            notifySection(sectionId);
         };
         window.addEventListener('popstate', handlePopState);
         window.addEventListener('hashchange', handlePopState);
         return () => {
-            if (activeSettleTimer) clearTimeout(activeSettleTimer);
-            if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
-            sectionObserver?.disconnect();
-            window.removeEventListener('scroll', handleScroll);
-            if (supportsScrollEnd) {
-                window.removeEventListener('scrollend', onScrollEnd);
-            }
             window.removeEventListener('popstate', handlePopState);
             window.removeEventListener('hashchange', handlePopState);
         };
     }, []);
 
-    // Close mobile dropdown on outside click, Escape key, or resize to desktop
-    useEffect(() => {
-        if (!isMobileNavOpen) return;
-        const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-            if (mobileNavRef.current && !mobileNavRef.current.contains(e.target as Node)) {
-                setIsMobileNavOpen(false);
-            }
-        };
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                setIsMobileNavOpen(false);
-                mobileNavToggleRef.current?.focus();
-            }
-        };
-        const handleResize = () => {
-            if (window.innerWidth >= 768) {
-                setIsMobileNavOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        document.addEventListener('touchstart', handleClickOutside, { passive: true });
-        window.addEventListener('keydown', handleKeyDown);
-        window.addEventListener('resize', handleResize, { passive: true });
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-            document.removeEventListener('touchstart', handleClickOutside);
-            window.removeEventListener('keydown', handleKeyDown);
-            window.removeEventListener('resize', handleResize);
-        };
-    }, [isMobileNavOpen]);
-
-    const scrollTo = (id: string) => {
+    const scrollTo = useCallback((id: string) => {
         const el = document.getElementById(id);
         if (el) {
             const basePath = getBaseUrlPath();
@@ -518,133 +380,13 @@ export default function Portfolio() {
             el.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth' });
             el.setAttribute('tabindex', '-1');
             el.focus({ preventScroll: true });
-            setActiveSection(id);
+            window.dispatchEvent(new CustomEvent('portfolio-section-change', { detail: id }));
         }
-    };
+    }, []);
 
     return (
         <div className="min-h-screen bg-[#050505] text-[#FAFAFA] font-body selection:bg-[#474747] selection:text-white">
-            <nav className={`fixed top-3 sm:top-5 inset-x-3 sm:inset-x-6 md:inset-x-8 max-w-[1440px] mx-auto z-[100] transition-[transform,opacity] duration-300 ease-out rounded-full flex items-center justify-between px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 bg-black/80 backdrop-blur-md ${
-                isAllVisible
-                    ? 'translate-y-0 opacity-100 pointer-events-auto'
-                    : '-translate-y-8 opacity-0 pointer-events-none'
-            }`}>
-                {/* Left: Brand Name & Mobile Dropdown */}
-                <div className="flex-1 flex items-center justify-start min-w-[120px]">
-                    {/* Mobile Section Title with Dropdown Arrow */}
-                    <div ref={mobileNavRef} className="relative md:hidden">
-                        <button
-                            ref={mobileNavToggleRef}
-                            type="button"
-                            onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-                            aria-expanded={isMobileNavOpen}
-                            aria-haspopup="true"
-                            aria-controls="mobile-menu"
-                            aria-label="Toggle mobile menu"
-                            className="flex items-center gap-1.5 text-xs font-black tracking-tighter text-white py-1 px-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-[background-color,transform] duration-150 outline-none"
-                        >
-                            <span className="truncate max-w-[130px]">
-                                {activeSection === 'home' ? (
-                                    <>KRISH <span className="text-[#A1A1A1]">UJENIYA</span></>
-                                ) : activeSection.toUpperCase()}
-                            </span>
-                            <ChevronDown
-                                size={14}
-                                className={`transition-transform duration-300 shrink-0 text-[#A1A1A1] ${isMobileNavOpen ? 'rotate-180 text-white' : 'rotate-0'}`}
-                                aria-hidden="true"
-                            />
-                        </button>
-
-                        {/* Mobile Navigation Dropdown Options */}
-                        {isMobileNavOpen && (
-                            <div
-                                id="mobile-menu"
-                                role="region"
-                                aria-label="Sections menu"
-                                className="absolute top-full left-0 mt-3 w-48 bg-black/95 backdrop-blur-md border border-white/10 rounded-2xl p-2 shadow-2xl z-[150] flex flex-col gap-1"
-                            >
-                                {[
-                                    { id: 'home', label: 'Home' },
-                                    { id: 'about', label: 'About' },
-                                    { id: 'experience', label: 'Experience' },
-                                    { id: 'services', label: 'Services' },
-                                    { id: 'projects', label: 'Projects' },
-                                    { id: 'documents', label: 'Documents' },
-                                    { id: 'testimonials', label: 'Testimonials' },
-                                    { id: 'contact', label: 'Contact' },
-                                ].map((section) => (
-                                    <a
-                                        key={section.id}
-                                        href={section.id === 'home' ? getBaseUrlPath() : `#${section.id}`}
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            scrollTo(section.id);
-                                            setActiveSection(section.id);
-                                            setIsMobileNavOpen(false);
-                                        }}
-                                        className={`flex items-center justify-between w-full px-3 py-2 text-left text-[11px] font-black uppercase tracking-[0.2em] rounded-xl transition-colors duration-150 ${
-                                            activeSection === section.id
-                                                ? 'bg-white text-black font-black'
-                                                : 'text-[#A1A1A1] hover:text-white hover:bg-white/10'
-                                        }`}
-                                    >
-                                        <span>{section.label}</span>
-                                        {activeSection === section.id && (
-                                            <div className="w-1.5 h-1.5 rounded-full bg-black shrink-0" />
-                                        )}
-                                    </a>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Desktop Brand Title */}
-                    <a
-                        href={getBaseUrlPath()}
-                        className="hidden md:flex text-sm sm:text-base font-black tracking-tighter cursor-pointer hover:opacity-70 transition-opacity whitespace-nowrap outline-none items-center gap-2 no-underline text-inherit"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            scrollTo('home');
-                        }}
-                    >
-                        KRISH <span className="text-[#A1A1A1]">UJENIYA</span>
-                    </a>
-                </div>
-
-                {/* Center: Desktop Navigation Links (About to Contact) */}
-                <div className="hidden md:flex items-center justify-center gap-6 lg:gap-8 overflow-x-auto no-scrollbar">
-                    {['about', 'experience', 'services', 'projects', 'documents', 'testimonials', 'contact'].map((item) => (
-                        <a
-                            key={item}
-                            href={`#${item}`}
-                            onClick={(e) => {
-                                e.preventDefault();
-                                scrollTo(item);
-                            }}
-                            className={`text-[10px] font-black uppercase tracking-[0.25em] transition-colors duration-150 hover:text-white py-1.5 whitespace-nowrap animated-underline ${activeSection === item ? 'text-white' : 'text-white/60'}`}
-                            aria-current={activeSection === item ? 'page' : undefined}
-                        >
-                            {item}
-                        </a>
-                    ))}
-                </div>
-
-                {/* Right: Hire Me CTA */}
-                <div className="flex-1 flex items-center justify-end min-w-[120px]">
-                    <a
-                        href="#contact"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            scrollTo('contact');
-                            setActiveSection('contact'); // Force immediate update
-                        }}
-                        aria-label="Hire me for your next project"
-                        className="flex items-center gap-2 bg-white text-black text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] px-4 sm:px-5 py-2 rounded-full transition-[background-color,transform] duration-200 shadow-xl shadow-white/5 active:scale-95 whitespace-nowrap hover:bg-[#E0E0E0]"
-                    >
-                        Hire Me <Mail size={12} className="group-hover:translate-x-1 transition-transform" />
-                    </a>
-                </div>
-            </nav>
+            <PortfolioNav isAllVisible={isAllVisible} basePath={getBaseUrlPath()} onNavigate={scrollTo} />
 
 
             <main id="main-content" tabIndex={-1} className="flex flex-col">
@@ -665,7 +407,7 @@ export default function Portfolio() {
                             <div className={`hero-buttons flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full sm:w-auto mt-10 sm:mt-12 md:mt-14 transition-[transform,opacity] duration-300 ease-out ${isButtonsVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-6 opacity-0 pointer-events-none'}`}>
                                 <a
                                     href="#projects"
-                                    onClick={(e) => { e.preventDefault(); scrollTo('projects'); setActiveSection('projects'); }}
+                                    onClick={(e) => { e.preventDefault(); scrollTo('projects'); }}
                                     aria-label="Explore Work and view my case studies"
                                     className="group w-full sm:w-auto flex items-center justify-center gap-4 bg-white text-black px-12 py-5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] transition-[background-color,transform] duration-200 hover:bg-[#E5E5E5] shadow-2xl shadow-white/5"
                                 >
@@ -695,7 +437,7 @@ export default function Portfolio() {
                             </div>
 
                             <div className="lg:col-span-5 flex lg:justify-end">
-                                <div className="relative w-full max-w-sm aspect-square rounded-[20px] sm:rounded-[40px] overflow-hidden border border-black/5 bg-[#F5F5F5]">
+                                <div className="scroll-reveal-scale relative w-full max-w-sm aspect-square rounded-[20px] sm:rounded-[40px] overflow-hidden border border-black/5 bg-[#F5F5F5]">
                                     <Image
                                         src={portfolioData.profile.photo.webp}
                                         alt="Krish Ujeniya – AI Researcher, Data Scientist & AI Freelancer based in India"
@@ -709,7 +451,7 @@ export default function Portfolio() {
 
                         <div className="grid md:grid-cols-3 gap-12">
                             {portfolioData.about.map((item, i) => (
-                                <div key={i} className="flex flex-col gap-6">
+                                <div key={i} className="scroll-reveal flex flex-col gap-6">
                                     <div className="w-12 h-12 flex items-center justify-center bg-black text-white rounded-2xl">
                                         <item.icon size={20} />
                                     </div>
@@ -724,18 +466,18 @@ export default function Portfolio() {
                 </section>
 
                 {/* Experience Section */}
-                <section id="experience" className="cv-auto-tall py-24 px-6 md:px-12 bg-white/5">
+                <section id="experience" className="py-24 px-6 md:px-12 bg-white/5">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-center text-center gap-6 mb-32">
                             <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Path</span>
-                            <h2 className="text-[clamp(2.5rem,7vw,7rem)] font-black tracking-tighter uppercase leading-none">Professional <br />Experience</h2>
+                            <h2 className="scroll-reveal text-[clamp(2.5rem,7vw,7rem)] font-black tracking-tighter uppercase leading-none">Professional <br />Experience</h2>
                         </div>
 
                         <div className="space-y-12">
                             {portfolioData.experience.map((exp, i) => (
                                 <div
                                     key={i}
-                                    className="group grid md:grid-cols-12 gap-8 border-t border-white/5 pt-12"
+                                    className="scroll-reveal-left group grid md:grid-cols-12 gap-8 border-t border-white/5 pt-12"
                                 >
                                     <div className="md:col-span-3 flex flex-col gap-2">
                                         <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#A1A1A1]">{exp.duration}</span>
@@ -760,18 +502,18 @@ export default function Portfolio() {
                 </section>
 
                 {/* Services Section */}
-                <section id="services" className="cv-auto py-32 px-6 md:px-12 bg-[#FAFAFA] text-black rounded-[40px] md:rounded-[80px] relative z-20 shadow-[0_-20px_50px_rgba(0,0,0,0.05)]">
+                <section id="services" className="py-32 px-6 md:px-12 bg-[#FAFAFA] text-black rounded-[40px] md:rounded-[80px] relative z-20">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-start gap-4 mb-24">
                             <span className="text-[11px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Expertise</span>
-                            <h2 className="text-[clamp(3rem,8vw,8rem)] font-black tracking-tighter uppercase leading-none">Core <br /><span className="text-[#A1A1A1]">Services</span></h2>
+                            <h2 className="scroll-reveal text-[clamp(3rem,8vw,8rem)] font-black tracking-tighter uppercase leading-none">Core <br /><span className="text-[#A1A1A1]">Services</span></h2>
                         </div>
 
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {portfolioData.services.map((service, i) => (
                                 <div
                                     key={i}
-                                    className="group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-[background-color,color,border-color] duration-300 relative overflow-hidden"
+                                    className="scroll-reveal group p-10 rounded-[40px] border border-black/5 bg-white hover:bg-black hover:text-white transition-[background-color,color,border-color] duration-300 relative overflow-hidden"
                                 >
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-black/[0.02] group-hover:bg-white/5 rounded-bl-full transition-colors duration-200" />
 
@@ -795,9 +537,9 @@ export default function Portfolio() {
                 </section>
 
                 {/* Projects Section — Google Labs Style */}
-                <section id="projects" className="cv-auto py-20 sm:py-24 px-4 sm:px-6 md:px-12 bg-[#0A0A0A] overflow-clip">
+                <section id="projects" className="py-20 sm:py-24 px-4 sm:px-6 md:px-12 bg-[#0A0A0A] overflow-clip">
                     <div className="max-w-[1440px] mx-auto">
-                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-20">
+                        <div className="scroll-reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-20">
                             <div className="flex flex-col items-start gap-4">
                                 <span className="text-[10px] font-black uppercase tracking-[0.4em] text-white/70">/ Catalog</span>
                                 <h2 className="text-[clamp(2.75rem,7vw,7rem)] font-black tracking-tighter uppercase leading-none">
@@ -812,7 +554,7 @@ export default function Portfolio() {
                         {/* Google Labs Horizontal Carousel Track */}
                         <div
                             ref={projectsTrackRef}
-                            className="flex gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
+                            className="scroll-reveal flex gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
                         >
                             {portfolioData.projects.map((project, i) => (
                                 <div
@@ -830,7 +572,7 @@ export default function Portfolio() {
                                             openProjectModal(project, e.currentTarget);
                                         }
                                     }}
-                                    className="group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] h-[520px] sm:h-[560px] bg-[#0E0E0E] hover:bg-[#141414] border border-white/10 hover:border-white/20 rounded-[28px] sm:rounded-[36px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/20 transition-[background-color,border-color] duration-300 shadow-2xl shadow-black relative overflow-hidden snap-start"
+                                    className="group flex-shrink-0 w-[calc(100vw-2.5rem)] xs:w-[320px] sm:w-[350px] md:w-[380px] max-w-[380px] h-[520px] sm:h-[560px] bg-[#0E0E0E] hover:bg-[#141414] border border-white/10 hover:border-white/20 rounded-[28px] sm:rounded-[36px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/20 transition-[background-color,border-color] duration-300 relative overflow-hidden snap-start"
                                 >
                                     {/* Top Row: Clean Rounded Pill Badges with Category & Tech (Deduplicated, no arrows, no green dots) */}
                                     {(() => {
@@ -934,7 +676,7 @@ export default function Portfolio() {
                 </section>
 
                 {/* Documents Section — Google Labs Rounded Carousel Style (Light Monochrome) */}
-                <section id="documents" className="cv-auto py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-clip z-10 border border-black/5">
+                <section id="documents" className="py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-clip z-10 border border-black/5">
                     <noscript>
                         <style dangerouslySetInnerHTML={{ __html: '[id^="documents-folder-"] { grid-template-rows: 1fr !important; opacity: 1 !important; display: grid !important; }' }} />
                     </noscript>
@@ -944,7 +686,7 @@ export default function Portfolio() {
                     <div className="absolute -top-24 right-1/4 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.85) 0%, transparent 70%)' }} />
 
                     <div className="max-w-[1440px] mx-auto relative z-10">
-                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-16">
+                        <div className="scroll-reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-16">
                             <div className="flex flex-col items-start gap-3">
                                 <span className="text-[10px] font-black uppercase tracking-[0.4em] text-neutral-500">/ Resources</span>
                                 <h2 className="text-[clamp(2.75rem,7vw,6.5rem)] font-black tracking-tighter uppercase leading-none text-black">
@@ -959,7 +701,7 @@ export default function Portfolio() {
                         {/* Google Labs Horizontal Carousel Track */}
                         <div
                             ref={documentsTrackRef}
-                            className="flex gap-5 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
+                            className="scroll-reveal flex gap-5 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar pb-6 pt-2 px-1"
                         >
                             {portfolioData.documents.map((folder, i) => {
                                 const theme = DOCUMENT_THEMES[folder.name] || {
@@ -1094,18 +836,18 @@ export default function Portfolio() {
                 </section>
 
                 {/* Testimonials Section */}
-                <section id="testimonials" className="cv-auto-short py-24 px-6 md:px-12 bg-[#0A0A0A]">
+                <section id="testimonials" className="py-24 px-6 md:px-12 bg-[#0A0A0A]">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="flex flex-col items-center text-center gap-6 mb-32">
                             <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#A1A1A1]">/ Feedback</span>
-                            <h2 className="text-[clamp(2.5rem,7vw,7rem)] font-black tracking-tighter uppercase leading-none text-white whitespace-pre-wrap">Trusted by <br />Industry Leads</h2>
+                            <h2 className="scroll-reveal text-[clamp(2.5rem,7vw,7rem)] font-black tracking-tighter uppercase leading-none text-white whitespace-pre-wrap">Trusted by <br />Industry Leads</h2>
                         </div>
 
                         <div className="grid md:grid-cols-2 gap-8">
                             {portfolioData.testimonials.map((testimonial, i) => (
                                 <div
                                     key={i}
-                                    className="p-10 md:p-14 rounded-[40px] bg-white/5 border border-white/5 relative group hover:border-white/10 transition-[border-color] duration-300"
+                                    className="scroll-reveal p-10 md:p-14 rounded-[40px] bg-white/5 border border-white/5 relative group hover:border-white/10 transition-[border-color] duration-300"
                                 >
                                     <Quote className="absolute top-10 right-10 text-white/5 w-20 h-20" />
                                     <div className="flex flex-col gap-10">
@@ -1138,10 +880,10 @@ export default function Portfolio() {
                 </section>
 
                 {/* Contact Section */}
-                <section id="contact" className="cv-auto-tall py-24 px-6 md:px-12 bg-white text-black rounded-[40px] md:rounded-[80px] mb-20 relative z-10">
+                <section id="contact" className="py-24 px-6 md:px-12 bg-white text-black rounded-[40px] md:rounded-[80px] mb-20 relative z-10">
                     <div className="max-w-[1440px] mx-auto">
                         <div className="grid lg:grid-cols-12 gap-20">
-                            <div className="lg:col-span-6 flex flex-col gap-10">
+                            <div className="scroll-reveal-left lg:col-span-6 flex flex-col gap-10">
                                 <div className="flex flex-col gap-4">
                                     <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#999999]">/ Inquiry</span>
                                     <h2 className="text-[clamp(3rem,8vw,8rem)] font-black tracking-tighter uppercase leading-[0.85]">Let&apos;s Build <br />Something <br /><span className="text-[#A1A1A1]">That Works</span></h2>
@@ -1155,7 +897,7 @@ export default function Portfolio() {
                                 </div>
                             </div>
 
-                            <div className="lg:col-span-6">
+                            <div className="scroll-reveal-right lg:col-span-6">
                                         <form action={getContactApiUrl()} method="post" className="flex flex-col gap-8" onSubmit={async (e) => {
                                             e.preventDefault();
                                             if (isSent || isSubmitting) return;
@@ -1671,7 +1413,7 @@ export default function Portfolio() {
                         <button
                             onClick={() => scrollTo('home')}
                             aria-label="Back to top"
-                            className={`group flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.25em] text-[#A1A1A1] hover:text-white transition-colors ${scrolled ? 'opacity-100' : 'opacity-70'}`}
+                            className="group flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.25em] text-[#A1A1A1] hover:text-white transition-colors opacity-100"
                         >
                             Back to Top
                             <span className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center group-hover:border-white/30 transition-colors duration-200 bg-white/5">

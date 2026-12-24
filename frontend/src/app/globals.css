@@ -668,22 +668,117 @@
 }
 
 /* ============================================
-   OFF-SCREEN RENDERING DEFERRAL
+   COMPOSITOR SCROLL-DRIVEN REVEALS
    ============================================ */
 
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 950px;
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
-.cv-auto-tall {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 1100px;
+@keyframes reveal-left {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
-.cv-auto-short {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 750px;
+@keyframes reveal-right {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-scale {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .scroll-reveal,
+    .scroll-reveal-left,
+    .scroll-reveal-right,
+    .scroll-reveal-scale {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 50%;
+    }
+
+    .scroll-reveal {
+      animation-name: reveal-up;
+    }
+
+    .scroll-reveal-left {
+      animation-name: reveal-left;
+    }
+
+    .scroll-reveal-right {
+      animation-name: reveal-right;
+    }
+
+    .scroll-reveal-scale {
+      animation-name: reveal-scale;
+    }
+  }
+
+  @supports not ((animation-timeline: view()) and (animation-range: entry)) {
+    .scroll-reveal-js-ready .scroll-reveal,
+    .scroll-reveal-js-ready .scroll-reveal-left,
+    .scroll-reveal-js-ready .scroll-reveal-right,
+    .scroll-reveal-js-ready .scroll-reveal-scale {
+      opacity: 0;
+      transition:
+        opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+        translate 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+        scale 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .scroll-reveal-js-ready .scroll-reveal {
+      translate: 0 20px;
+    }
+
+    .scroll-reveal-js-ready .scroll-reveal-left {
+      translate: -20px 0;
+    }
+
+    .scroll-reveal-js-ready .scroll-reveal-right {
+      translate: 20px 0;
+    }
+
+    .scroll-reveal-js-ready .scroll-reveal-scale {
+      scale: 0.95;
+    }
+
+    .scroll-reveal-js-ready .is-revealed {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
 }
 
 /* ============================================

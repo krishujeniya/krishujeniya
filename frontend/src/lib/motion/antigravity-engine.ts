@@ -173,9 +173,9 @@ export class AntigravityEngine {
     this.spawnParticles();
   }
 
-  public refreshBounds(): void {
+  public refreshBounds(rect?: DOMRectReadOnly): void {
     if (!this.canvas) return;
-    const r = this.canvas.getBoundingClientRect();
+    const r = rect ?? this.canvas.getBoundingClientRect();
     this.canvasRect = { left: r.left, top: r.top, width: r.width, height: r.height };
   }
 
