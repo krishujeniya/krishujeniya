@@ -831,12 +831,20 @@
 .tw-cursor::after {
   content: '';
   position: absolute;
-  left: calc(100% + 4px);
-  top: 0.12em;
-  width: 3px;
-  height: 0.75em;
+  left: calc(100% + 0.06em);
+  top: 50%;
+  width: clamp(3px, 0.055em, 6px);
+  height: 0.73em;
+  transform: translateY(-50%);
+  border-radius: 1px;
   background-color: currentColor;
   animation: tw-blink 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@supports (height: 1cap) {
+  .tw-cursor::after {
+    height: 1cap;
+  }
 }
 
 @keyframes tw-blink {

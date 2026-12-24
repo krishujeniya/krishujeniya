@@ -179,7 +179,31 @@ export function AntigravityCanvas({ className = '', config, active = true }: Ant
       };
     };
 
-    // Defer particle allocation and scroll/pointer listeners until the canvas nears the viewport.
+    // Defer particle allocation and scroll/pointer listeners until the canvas nears the viewport and the main thread is idle.
+    let idleId: number | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleInit = () => {
+      if (isInitialized || isDisposed || idleId !== null || idleTimer !== null) return;
+      if (motionMedia.matches || isAutomated) {
+        initEngine();
+        return;
+      }
+      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(
+          () => {
+            idleId = null;
+            initEngine();
+          },
+          { timeout: 1000 }
+        );
+      } else {
+        idleTimer = setTimeout(() => {
+          idleTimer = null;
+          initEngine();
+        }, 350);
+      }
+    };
+
     if (typeof IntersectionObserver !== 'undefined') {
       startupObserver = new IntersectionObserver(
         (entries) => {
@@ -187,7 +211,7 @@ export function AntigravityCanvas({ className = '', config, active = true }: Ant
             if (entry.isIntersecting) {
               startupObserver?.disconnect();
               startupObserver = null;
-              initEngine();
+              scheduleInit();
               break;
             }
           }
@@ -196,11 +220,17 @@ export function AntigravityCanvas({ className = '', config, active = true }: Ant
       );
       startupObserver.observe(container);
     } else {
-      initEngine();
+      scheduleInit();
     }
 
     return () => {
       isDisposed = true;
+      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (idleTimer !== null) {
+        clearTimeout(idleTimer);
+      }
       startupObserver?.disconnect();
       cleanupActiveListeners?.();
     };

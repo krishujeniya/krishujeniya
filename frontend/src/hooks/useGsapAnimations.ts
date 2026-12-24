@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
-import gsap from 'gsap';
+import type gsap from 'gsap';
 
 const REVEAL_SELECTOR = '.scroll-reveal, .scroll-reveal-left, .scroll-reveal-right, .scroll-reveal-scale';
 
 export function useGsapAnimations() {
   useEffect(() => {
+    let isDisposed = false;
     let context: gsap.Context | undefined;
     let revealObserver: IntersectionObserver | null = null;
     let footerObserver: IntersectionObserver | null = null;
@@ -85,114 +86,140 @@ export function useGsapAnimations() {
         }
       }
 
-      // Footer Antigravity Liftoff & Floating Flow (3 letters only, paused when off-screen)
-      context = gsap.context(() => {
-        const footerContainer = document.querySelector('footer') as HTMLElement | null;
-        const nameBanner = document.querySelector('.footer-brand-title') as HTMLElement | null;
-        const groundedLetters = gsap.utils.toArray<HTMLElement>(
-          '.footer-brand-title .footer-letter:not(.floating-letter)'
-        );
-        const float1 = document.querySelector('.floating-letter-1') as HTMLElement | null;
-        const float2 = document.querySelector('.floating-letter-2') as HTMLElement | null;
-        const float3 = document.querySelector('.floating-letter-3') as HTMLElement | null;
-        const floatingLetters = [float1, float2, float3].filter(Boolean) as HTMLElement[];
+      // Lazy-load GSAP only when the footer nears the viewport so mobile initial load skips the gsap chunk.
+      const footerContainer = document.querySelector('footer') as HTMLElement | null;
+      const nameBanner = document.querySelector('.footer-brand-title') as HTMLElement | null;
+      const float1 = document.querySelector('.floating-letter-1') as HTMLElement | null;
+      const float2 = document.querySelector('.floating-letter-2') as HTMLElement | null;
+      const float3 = document.querySelector('.floating-letter-3') as HTMLElement | null;
+      const floatingLetters = [float1, float2, float3].filter(Boolean) as HTMLElement[];
+      const triggerTarget = nameBanner || footerContainer;
 
-        if ((!footerContainer && !nameBanner) || (!groundedLetters.length && !floatingLetters.length)) {
-          return;
-        }
+      if (!triggerTarget || floatingLetters.length === 0) {
+        return;
+      }
 
-        // Letters default to opacity: 1 and transform: none in CSS; avoid mount-time gsap.set forced reflow.
-        let activeTimeline: gsap.core.Timeline | null = null;
-        let idleTweens: gsap.core.Tween[] = [];
-        let isLifted = false;
+      let gsapLoaded = false;
+      let startLiftoff: (() => void) | null = null;
+      let returnToRealPlace: (() => void) | null = null;
+      let resetMotion: (() => void) | null = null;
+      let pendingVisible = false;
 
-        const setWillChange = (enabled: boolean) => {
-          for (const letter of floatingLetters) {
-            letter.style.willChange = enabled ? 'transform' : '';
-          }
-        };
+      const loadFooterGsap = () => {
+        if (gsapLoaded) return;
+        gsapLoaded = true;
+        void import('gsap').then((mod) => {
+          if (isDisposed) return;
+          const gsapInstance = mod.default;
 
-        const killAllMotion = () => {
-          if (activeTimeline) {
-            activeTimeline.kill();
-            activeTimeline = null;
-          }
-          idleTweens.forEach((t) => t.kill());
-          idleTweens = [];
-          if (floatingLetters.length) gsap.killTweensOf(floatingLetters);
-        };
+          context = gsapInstance.context(() => {
+            // Letters default to opacity: 1 and transform: none in CSS; avoid mount-time gsap.set forced reflow.
+            let activeTimeline: gsap.core.Timeline | null = null;
+            let idleTweens: gsap.core.Tween[] = [];
+            let isLifted = false;
 
-        const startLiftoff = () => {
-          if (isLifted) return;
-          isLifted = true;
-          killAllMotion();
-          setWillChange(true);
-
-          const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-          activeTimeline = tl;
-
-          if (float1) tl.to(float1, { yPercent: -20, rotate: -2, duration: 1.0 }, 0.05);
-          if (float2) tl.to(float2, { yPercent: -45, rotate: -5, duration: 1.2 }, 0.12);
-          if (float3) tl.to(float3, { yPercent: -75, rotate: -8, duration: 1.4 }, 0.2);
-
-          tl.add(() => {
-            activeTimeline = null;
-            if (float1) {
-              idleTweens.push(
-                gsap.to(float1, { yPercent: -28, rotate: -1, duration: 2.2, repeat: -1, yoyo: true, ease: 'sine.inOut' })
-              );
-            }
-            if (float2) {
-              idleTweens.push(
-                gsap.to(float2, { yPercent: -55, rotate: -6.5, duration: 2.7, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.15 })
-              );
-            }
-            if (float3) {
-              idleTweens.push(
-                gsap.to(float3, { yPercent: -88, rotate: -9.5, duration: 3.2, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.3 })
-              );
-            }
-          });
-        };
-
-        const returnToRealPlace = () => {
-          if (!isLifted) return;
-          isLifted = false;
-          killAllMotion();
-          const tl = gsap.timeline({
-            defaults: { ease: 'power2.inOut', duration: 0.6 },
-            onComplete: () => setWillChange(false),
-          });
-          activeTimeline = tl;
-          if (float1) tl.to(float1, { yPercent: 0, rotate: 0 }, 0);
-          if (float2) tl.to(float2, { yPercent: 0, rotate: 0 }, 0.04);
-          if (float3) tl.to(float3, { yPercent: 0, rotate: 0 }, 0.08);
-        };
-
-        const triggerTarget = nameBanner || footerContainer;
-        if (triggerTarget) {
-          footerObserver = new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (entry.isIntersecting) {
-                  startLiftoff();
-                } else if (entry.boundingClientRect.top > 0) {
-                  returnToRealPlace();
-                } else {
-                  killAllMotion();
-                  setWillChange(false);
-                  isLifted = false;
-                }
+            const setWillChange = (enabled: boolean) => {
+              for (const letter of floatingLetters) {
+                letter.style.willChange = enabled ? 'transform' : '';
               }
-            },
-            { threshold: 0.15 }
-          );
-          footerObserver.observe(triggerTarget);
-        }
-      });
+            };
+
+            const killAllMotion = () => {
+              if (activeTimeline) {
+                activeTimeline.kill();
+                activeTimeline = null;
+              }
+              idleTweens.forEach((t) => t.kill());
+              idleTweens = [];
+              if (floatingLetters.length) gsapInstance.killTweensOf(floatingLetters);
+            };
+
+            startLiftoff = () => {
+              if (isLifted) return;
+              isLifted = true;
+              killAllMotion();
+              setWillChange(true);
+
+              const tl = gsapInstance.timeline({ defaults: { ease: 'power3.out' } });
+              activeTimeline = tl;
+
+              if (float1) tl.to(float1, { yPercent: -20, rotate: -2, duration: 1.0 }, 0.05);
+              if (float2) tl.to(float2, { yPercent: -45, rotate: -5, duration: 1.2 }, 0.12);
+              if (float3) tl.to(float3, { yPercent: -75, rotate: -8, duration: 1.4 }, 0.2);
+
+              tl.add(() => {
+                activeTimeline = null;
+                if (float1) {
+                  idleTweens.push(
+                    gsapInstance.to(float1, { yPercent: -28, rotate: -1, duration: 2.2, repeat: -1, yoyo: true, ease: 'sine.inOut' })
+                  );
+                }
+                if (float2) {
+                  idleTweens.push(
+                    gsapInstance.to(float2, { yPercent: -55, rotate: -6.5, duration: 2.7, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.15 })
+                  );
+                }
+                if (float3) {
+                  idleTweens.push(
+                    gsapInstance.to(float3, { yPercent: -88, rotate: -9.5, duration: 3.2, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.3 })
+                  );
+                }
+              });
+            };
+
+            returnToRealPlace = () => {
+              if (!isLifted) return;
+              isLifted = false;
+              killAllMotion();
+              const tl = gsapInstance.timeline({
+                defaults: { ease: 'power2.inOut', duration: 0.6 },
+                onComplete: () => setWillChange(false),
+              });
+              activeTimeline = tl;
+              if (float1) tl.to(float1, { yPercent: 0, rotate: 0 }, 0);
+              if (float2) tl.to(float2, { yPercent: 0, rotate: 0 }, 0.04);
+              if (float3) tl.to(float3, { yPercent: 0, rotate: 0 }, 0.08);
+            };
+
+            resetMotion = () => {
+              killAllMotion();
+              setWillChange(false);
+              isLifted = false;
+            };
+
+            if (pendingVisible) {
+              startLiftoff();
+            }
+          });
+        });
+      };
+
+      footerObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              pendingVisible = true;
+              if (startLiftoff) {
+                startLiftoff();
+              } else {
+                loadFooterGsap();
+              }
+            } else if (entry.boundingClientRect.top > 0) {
+              pendingVisible = false;
+              returnToRealPlace?.();
+            } else {
+              pendingVisible = false;
+              resetMotion?.();
+            }
+          }
+        },
+        { threshold: 0.15 }
+      );
+      footerObserver.observe(triggerTarget);
     });
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(raf);
       revealObserver?.disconnect();
       footerObserver?.disconnect();

@@ -148,6 +148,10 @@ export class AntigravityEngine {
 
     if (w <= 0 || h <= 0) return;
 
+    if (this.particles.length > 0 && Math.abs(w - this.width) < 1 && Math.abs(h - this.height) < 1) {
+      return;
+    }
+
     this.width = w;
     this.height = h;
     this.dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
