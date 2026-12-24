@@ -107,8 +107,7 @@ export function PortfolioNav({ isAllVisible, basePath, onNavigate }: PortfolioNa
             }
         };
 
-        computeActiveFromLayout();
-
+        // Skip synchronous mount-time layout read (activeSection defaults to 'home'; sectionObserver handles scrolled loads without forced reflow).
         if (supportsScrollEnd) {
             window.addEventListener('scrollend', onScrollEnd, { passive: true });
         } else {

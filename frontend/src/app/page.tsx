@@ -677,7 +677,7 @@ export default function Portfolio() {
                 {/* Documents Section — Google Labs Rounded Carousel Style (Light Monochrome) */}
                 <section id="documents" className="py-24 px-4 sm:px-6 md:px-12 bg-[#F5F5F7] text-black rounded-[40px] md:rounded-[64px] my-12 relative overflow-clip z-10 border border-black/5">
                     <noscript>
-                        <style dangerouslySetInnerHTML={{ __html: '[id^="documents-folder-"] { grid-template-rows: 1fr !important; opacity: 1 !important; display: grid !important; }' }} />
+                        <p className="text-center text-sm text-neutral-700 mb-6" dangerouslySetInnerHTML={{ __html: 'Enable JavaScript to expand document drawers, or <a href="https://github.com/krishujeniya/krishujeniya/tree/main/Docs" target="_blank" rel="noopener noreferrer" class="underline font-bold">browse all technical documents on GitHub</a>.' }} />
                     </noscript>
                     {/* Subtle Monochrome Ambient Shapes (radial gradients avoid GPU blur filter rasterization) */}
                     <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,0,0,0.045) 0%, transparent 70%)' }} />
@@ -768,7 +768,7 @@ export default function Portfolio() {
                                                 </span>
                                             </button>
 
-                                            {/* Expanded File Drawer (CSS grid row transition avoids max-height reflows) */}
+                                            {/* Expanded File Drawer (mount rows only when open to avoid ~700 hidden DOM/SVG nodes on initial load) */}
                                             <div
                                                 id={`documents-folder-${i}`}
                                                 className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] w-full ${
@@ -777,7 +777,8 @@ export default function Portfolio() {
                                                 aria-hidden={expandedFolder !== i}
                                             >
                                                 <div className="min-h-0 overflow-hidden">
-                                                <div className="pt-3 space-y-2 w-full max-h-56 overflow-y-auto pr-1">
+                                                {expandedFolder === i && (
+                                                <div className="pt-3 space-y-2 w-full max-h-56 overflow-y-auto pr-1 animate-[fadeIn_0.18s_cubic-bezier(0.16,1,0.3,1)_forwards]">
                                                     {folder.files.map((file, fi) => {
                                                         const manifestKey = `${folder.path}/${file.name}`;
                                                         const fileMeta = manifestFiles[manifestKey];
@@ -789,7 +790,6 @@ export default function Portfolio() {
                                                                 href={`${DOCS_BASE_URL}/${folder.path}/${file.name.split('/').map(segment => encodeURIComponent(segment)).join('/')}`}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                tabIndex={expandedFolder === i ? 0 : -1}
                                                                 className="flex items-center justify-between p-2.5 rounded-xl bg-black/5 hover:bg-black/10 border border-black/5 transition-colors duration-150 text-black w-full min-w-0 group/file"
                                                             >
                                                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -806,6 +806,7 @@ export default function Portfolio() {
                                                         );
                                                     })}
                                                 </div>
+                                                )}
                                                 </div>
                                             </div>
                                         </div>
